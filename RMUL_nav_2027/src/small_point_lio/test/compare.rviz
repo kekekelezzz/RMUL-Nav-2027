@@ -1,0 +1,69 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Enabled: true
+  Global Options:
+    Fixed Frame: map
+    Background Color: 13; 23; 38
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+  Displays:
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Before
+      Enabled: true
+      Value: true
+      Position Transformer: XYZ
+      Color Transformer: FlatColor
+      Color: 51; 231; 212
+      Style: Points
+      Size (Pixels): 2
+      Decay Time: 0
+      Topic:
+        Value: /compare/before
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Removed
+      Enabled: true
+      Value: true
+      Position Transformer: XYZ
+      Color Transformer: FlatColor
+      Color: 255; 142; 48
+      Style: Points
+      Size (Pixels): 4
+      Decay Time: 0
+      Topic:
+        Value: /compare/removed
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+    - Class: rviz_default_plugins/PointCloud2
+      Name: After
+      Enabled: true
+      Value: true
+      Position Transformer: XYZ
+      Color Transformer: FlatColor
+      Color: 51; 231; 212
+      Style: Points
+      Size (Pixels): 2
+      Decay Time: 0
+      Topic:
+        Value: /compare/after
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Labels
+      Enabled: true
+      Topic:
+        Value: /compare/labels
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Scale: 42
+      X: 0
+      Y: 0
+      Angle: 0
+Window Geometry:
+  Width: 1630
+  Height: 850

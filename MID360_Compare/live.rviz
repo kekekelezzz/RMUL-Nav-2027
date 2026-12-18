@@ -1,0 +1,40 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Enabled: true
+  Global Options:
+    Fixed Frame: comparison
+    Background Color: 13; 23; 38
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+  Displays:
+    - Class: rviz_default_plugins/PointCloud2
+      Name: MID-360 live
+      Enabled: true
+      Value: true
+      Position Transformer: XYZ
+      Color Transformer: RGB8
+      Style: Points
+      Size (Pixels): 2
+      Decay Time: 0
+      Topic:
+        Value: /mid360_compare/pair
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Status
+      Enabled: true
+      Topic:
+        Value: /mid360_compare/status
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Scale: 40
+      X: 0
+      Y: 0
+      Angle: 0
+Window Geometry:
+  Width: 1330
+  Height: 710

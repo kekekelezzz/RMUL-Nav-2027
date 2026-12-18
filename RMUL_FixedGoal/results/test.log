@@ -1,0 +1,20 @@
+PASS USB mock 19 frames, stale timeout + exit zeros
+PASS input loss, object, wall, no path and arrival
+WAIT SENSOR [1.9 7.8] RAW 0 CLEAN 0
+STOP / WAIT PATH [1.9 7.8] RAW 10 CLEAN 2
+Reference peaks m/s, m/s² 0.488 0.657
+轨迹 1 起点 [1.9 7.8] 终点 [6.1  4.35] 1000 点
+WAIT MPC [1.9 7.8] RAW 10 CLEAN 2
+TRACK [1.9 7.8] RAW 10 CLEAN 2
+Reference peaks m/s, m/s² 0.486 0.666
+轨迹 2 起点 [1.91 7.45] 终点 [6.1  4.35] 991 点
+无可行轨迹，停车等待
+STOP / WAIT PATH [1.187 5.717] RAW 124 CLEAN 116
+Reference peaks m/s, m/s² 0.488 0.663
+轨迹 3 起点 [1.19 5.72] 终点 [6.1  4.35] 856 点
+WAIT MPC [1.187 5.717] RAW 10 CLEAN 2
+TRACK [1.187 5.716] RAW 10 CLEAN 2
+MPC nearest reference sample error (cm) mean/max 0.56 6.62
+ARRIVED [6.1   4.323] RAW 10 CLEAN 2
+MINCO 3 peak accel 0.7000000000000007
+PASS 3 1 0.027463687133989723

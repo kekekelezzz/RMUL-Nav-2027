@@ -1,0 +1,22 @@
+SIM 5m 起点 [0,0]，目标 [5,0]，不加载 PCD，不需选点。
+WAIT SCAN [2.55 4.05] RAW 0 CLEAN 0
+STOP / WAIT PATH [2.55 4.05] RAW 720 CLEAN 720
+Reference peaks m/s, m/s² 0.488 0.369
+轨迹 1 起点 [2.55 4.05] 终点 [7.55 4.05] 417 点
+WAIT NEW PATH [2.55 4.05] RAW 720 CLEAN 720
+TRACK [2.552 4.05 ] RAW 720 CLEAN 720
+Reference peaks m/s, m/s² 0.488 0.668
+轨迹 2 起点 [2.93 4.05] 终点 [7.55 4.05] 389 点
+无可行轨迹，停车等待
+STOP / WAIT PATH [5.183 3.15 ] RAW 882 CLEAN 882
+无可行轨迹，停车等待
+无可行轨迹，停车等待
+无可行轨迹，停车等待
+Reference peaks m/s, m/s² 0.488 0.391
+轨迹 3 起点 [5.18 3.15] 终点 [7.55 4.05] 226 点
+WAIT NEW PATH [5.183 3.15 ] RAW 720 CLEAN 720
+TRACK [5.185 3.151] RAW 720 CLEAN 720
+MPC nearest reference sample error (cm) mean/max 0.69 5.43
+ARRIVED [7.524 4.04 ] RAW 720 CLEAN 720
+RESULT displacement [ 4.97417166 -0.00987663] error 0.02765232587364248 lateral 0.9043181061348817 min L-infinity distance 1.0826180386019466 halt True recovery True
+PASS forward5

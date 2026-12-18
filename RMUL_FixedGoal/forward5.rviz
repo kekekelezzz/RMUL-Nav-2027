@@ -1,0 +1,78 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Enabled: true
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+  Global Options:
+    Fixed Frame: map
+    Background Color: 35; 39; 46
+  Displays:
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Live local grid
+      Enabled: true
+      Topic:
+        Value: /trial/map_view
+        Durability Policy: Transient Local
+    - Class: rviz_default_plugins/Map
+      Name: OccupancyGrid
+      Enabled: false
+      Topic:
+        Value: /trial/obstacle_grid_map
+        Durability Policy: Volatile
+    - Class: rviz_default_plugins/Path
+      Name: Current reference
+      Enabled: false
+      Color: 0; 155; 91
+      Line Style: Billboards
+      Line Width: 0.075
+      Offset:
+        X: 0
+        Y: 0
+        Z: 0.1
+      Topic:
+        Value: /trial/planned_path
+        Durability Policy: Volatile
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Robot and obstacles
+      Enabled: true
+      Topic:
+        Value: /trial/objects
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Corridors
+      Enabled: false
+      Topic:
+        Value: /trial/safe_corridors
+    - Class: rviz_default_plugins/MarkerArray
+      Name: AStar Candidate Collision
+      Enabled: false
+      Topic:
+        Value: /trial/replan_debug
+        Durability Policy: Transient Local
+    - Class: rviz_default_plugins/Marker
+      Name: A-Star (orange)
+      Enabled: true
+      Topic:
+        Value: /trial/astar
+    - Class: rviz_default_plugins/Marker
+      Name: MINCO (green)
+      Enabled: true
+      Topic:
+        Value: /trial/minco
+    - Class: rviz_default_plugins/Marker
+      Name: MPC actual (blue)
+      Enabled: true
+      Topic:
+        Value: /trial/actual
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Scale: 55
+      X: 5.7
+      Y: 4.3
+      Angle: 0
+Window Geometry:
+  Width: 1120
+  Height: 680

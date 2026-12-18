@@ -1,0 +1,17 @@
+WAIT SENSOR [1.9 7.8] RAW 0 CLEAN 0
+STOP / WAIT PATH [1.9 7.8] RAW 10 CLEAN 2
+Reference peaks m/s, m/s² 0.488 0.657
+轨迹 1 起点 [1.9 7.8] 终点 [6.1  4.35] 1000 点
+WAIT MPC [1.9 7.8] RAW 10 CLEAN 2
+TRACK [1.9   7.799] RAW 10 CLEAN 2
+Reference peaks m/s, m/s² 0.486 0.666
+轨迹 2 起点 [1.91 7.45] 终点 [6.1  4.35] 991 点
+无可行轨迹，停车等待
+STOP / WAIT PATH [1.182 5.697] RAW 124 CLEAN 116
+无可行轨迹，停车等待
+Reference peaks m/s, m/s² 0.488 0.664
+轨迹 3 起点 [1.18 5.7 ] 终点 [6.1  4.35] 854 点
+WAIT MPC [1.182 5.697] RAW 10 CLEAN 2
+TRACK [1.182 5.696] RAW 10 CLEAN 2
+MPC nearest reference sample error (cm) mean/max 0.58 6.93
+ARRIVED [6.1   4.323] RAW 10 CLEAN 2

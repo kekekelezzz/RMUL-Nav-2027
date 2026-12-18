@@ -1,0 +1,8 @@
+[INFO] [1797497471.945060434] [path_planning_node]: Skipped loading global map from PCD file based on parameter setting
+[INFO] [1797497472.632423679] [path_planning_node]: MINCO accepted T=14.49 v0=(0.000,0.000) a0=(0.000,0.000)
+[INFO] [1797497473.855607243] [path_planning_node]: MINCO accepted T=13.49 v0=(0.480,0.000) a0=(0.026,0.000)
+[WARN] [1797497479.304857874] [path_planning_node]: No valid trajectory from (51.368202, 31.502740) to (75.500000, 40.500000)
+[WARN] [1797497481.239026099] [path_planning_node]: No valid trajectory from (51.829841, 31.502310) to (75.500000, 40.500000)
+[WARN] [1797497481.402951149] [path_planning_node]: No valid trajectory from (51.829841, 31.502310) to (75.500000, 40.500000)
+[WARN] [1797497481.856325963] [path_planning_node]: No valid trajectory from (51.829841, 31.502310) to (75.500000, 40.500000)
+[INFO] [1797497482.310401710] [path_planning_node]: MINCO accepted T=7.80 v0=(0.000,0.000) a0=(-0.000,0.000)

@@ -1,0 +1,37 @@
+SIM 5m 起点 [0,0]，目标 [5,0]，不加载 PCD，不需选点。
+WAIT SCAN [2.55 4.05] RAW 0 CLEAN 0
+LOCAL 1 relative [2.4 0. ] remaining 5.0
+STOP / WAIT PATH [2.55 4.05] RAW 720 CLEAN 720
+Reference peaks m/s, m/s² 0.488 0.371
+轨迹 1 起点 [2.55 4.05] 终点 [4.95 4.05] 213 点
+WAIT NEW PATH [2.55 4.05] RAW 720 CLEAN 720
+TRACK [2.551 4.05 ] RAW 720 CLEAN 720
+无可行轨迹，停车等待
+LOCAL 2 relative [ 2.1 -0.9] remaining 4.65
+STOP / WAIT PATH [2.899 4.05 ] RAW 747 CLEAN 747
+Reference peaks m/s, m/s² 0.484 0.635
+轨迹 2 起点 [2.9  4.05] 终点 [4.65 3.15] 164 点
+WAIT NEW PATH [2.899 4.05 ] RAW 747 CLEAN 747
+TRACK [2.901 4.05 ] RAW 747 CLEAN 747
+LOCAL 3 relative [ 3.8 -0.6] remaining 3.53
+STOP / WAIT PATH [4.116 3.234] RAW 747 CLEAN 747
+Reference peaks m/s, m/s² 0.499 0.318
+轨迹 3 起点 [4.12 3.23] 终点 [6.35 3.45] 214 点
+TRACK [4.117 3.233] RAW 747 CLEAN 747
+无可行轨迹，停车等待
+LOCAL 4 relative [3.1 0. ] remaining 2.86
+STOP / WAIT PATH [4.801 3.265] RAW 832 CLEAN 832
+Reference peaks m/s, m/s² 0.486 0.505
+轨迹 4 起点 [4.8  3.26] 终点 [5.65 4.05] 112 点
+WAIT NEW PATH [4.801 3.265] RAW 832 CLEAN 832
+TRACK [4.802 3.266] RAW 832 CLEAN 832
+WAIT CLEARANCE [5.611 4.009] RAW 847 CLEAN 835
+LOCAL 5 relative [5. 0.] remaining 1.94
+STOP / WAIT PATH [5.611 4.009] RAW 720 CLEAN 707
+Reference peaks m/s, m/s² 0.488 0.453
+轨迹 5 起点 [5.61 4.01] 终点 [7.55 4.05] 171 点
+TRACK [5.613 4.01 ] RAW 720 CLEAN 707
+MPC nearest reference sample error (cm) mean/max 0.59 3.45
+ARRIVED [7.524 4.049] RAW 720 CLEAN 720
+RESULT displacement [ 4.97430182e+00 -6.19088568e-04] error 0.025705634650943603 lateral 0.8936169450588718 min L-infinity distance 0.9387415454079582 halt True recovery True
+PASS forward5

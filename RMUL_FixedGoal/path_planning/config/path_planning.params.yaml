@@ -1,0 +1,18 @@
+path_planning_node:
+  ros__parameters:
+    # map 原点为点云 XY 最小值对应的外框角，单位 m。仿真初始位置可调整。
+    odom_to_map_x: 1.90
+    odom_to_map_y: 7.80
+    odom_to_map_yaw: 0.0
+    # 原始 CAD 点云单位 mm，先缩放再平移，Z 正方向朝上。
+    pcd_scale: 0.001
+    maptransform_x: 0.326712890625
+    maptransform_y: 0.3502255859375
+    global_z_min: 0.05
+    global_z_max: 0.70
+    local_z_min: -0.25
+    local_z_max: 0.8
+    grid_radius: 6
+    map_size_x: 126
+    map_size_y: 86
+    enable_load_global_map_from_pcd: true

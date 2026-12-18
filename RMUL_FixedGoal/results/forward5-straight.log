@@ -1,0 +1,11 @@
+test 起点 [0,0]，目标 [5,0]，不加载 PCD，不需选点。
+WAIT SCAN [2.55 4.05] RAW 0 CLEAN 0
+STOP / WAIT PATH [2.55 4.05] RAW 720 CLEAN 720
+Reference peaks m/s, m/s² 0.488 0.369
+轨迹 1 起点 [2.55 4.05] 终点 [7.55 4.05] 417 点
+WAIT NEW PATH [2.55 4.05] RAW 720 CLEAN 720
+TRACK [2.552 4.05 ] RAW 720 CLEAN 720
+MPC nearest reference sample error (cm) mean/max 0.31 0.8
+ARRIVED [7.526 4.05 ] RAW 720 CLEAN 720
+RESULT displacement [4.97640432 0.        ] error 0.02359567603467916 lateral 0.0 min L-infinity distance inf halt False recovery False
+PASS forward5

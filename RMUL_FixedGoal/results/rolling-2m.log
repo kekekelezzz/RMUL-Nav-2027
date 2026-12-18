@@ -1,0 +1,73 @@
+test 起点 [0,0]，目标 [5,0]，不加载 PCD，不需选点。
+WAIT SCAN [2.55 4.05] RAW 0 CLEAN 0
+LOCAL 1 relative [1. 0.] remaining 5.0
+STOP / WAIT PATH [2.55 4.05] RAW 720 CLEAN 720
+Reference peaks m/s, m/s² 0.488 0.391
+轨迹 1 起点 [2.55 4.05] 终点 [3.55 4.05] 113 点
+WAIT NEW PATH [2.55 4.05] RAW 720 CLEAN 720
+TRACK [2.552 4.05 ] RAW 720 CLEAN 720
+LOCAL 2 relative [1.3 0. ] remaining 4.55
+STOP / WAIT PATH [3.001 4.05 ] RAW 720 CLEAN 720
+Reference peaks m/s, m/s² 0.479 0.698
+轨迹 2 起点 [3.   4.05] 终点 [3.85 4.05] 85 点
+TRACK [3.005 4.05 ] RAW 720 CLEAN 720
+LOCAL 3 relative [1.6 0. ] remaining 4.25
+STOP / WAIT PATH [3.302 4.05 ] RAW 720 CLEAN 720
+Reference peaks m/s, m/s² 0.481 0.67
+轨迹 3 起点 [3.3  4.05] 终点 [4.15 4.05] 88 点
+TRACK [3.304 4.05 ] RAW 720 CLEAN 720
+LOCAL 4 relative [1.9 0. ] remaining 3.94
+STOP / WAIT PATH [3.61 4.05] RAW 720 CLEAN 720
+Reference peaks m/s, m/s² 0.481 0.67
+轨迹 4 起点 [3.61 4.05] 终点 [4.45 4.05] 87 点
+TRACK [3.612 4.05 ] RAW 720 CLEAN 720
+LOCAL 5 relative [2.3 0. ] remaining 3.63
+STOP / WAIT PATH [3.915 4.05 ] RAW 720 CLEAN 720
+Reference peaks m/s, m/s² 0.48 0.672
+轨迹 5 起点 [3.92 4.05] 终点 [4.85 4.05] 91 点
+TRACK [3.916 4.05 ] RAW 720 CLEAN 720
+LOCAL 6 relative [2.7 0. ] remaining 3.24
+STOP / WAIT PATH [4.309 4.05 ] RAW 720 CLEAN 710
+Reference peaks m/s, m/s² 0.48 0.666
+轨迹 6 起点 [4.31 4.05] 终点 [5.25 4.05] 92 点
+TRACK [4.311 4.05 ] RAW 720 CLEAN 698
+LOCAL 7 relative [3. 0.] remaining 2.84
+STOP / WAIT PATH [4.712 4.05 ] RAW 720 CLEAN 692
+Reference peaks m/s, m/s² 0.48 0.67
+轨迹 7 起点 [4.71 4.05] 终点 [5.55 4.05] 87 点
+TRACK [4.714 4.05 ] RAW 720 CLEAN 692
+LOCAL 8 relative [3.3 0. ] remaining 2.53
+STOP / WAIT PATH [5.015 4.05 ] RAW 720 CLEAN 720
+Reference peaks m/s, m/s² 0.479 0.67
+轨迹 8 起点 [5.02 4.05] 终点 [5.85 4.05] 87 点
+TRACK [5.017 4.05 ] RAW 720 CLEAN 720
+LOCAL 9 relative [3.7 0. ] remaining 2.23
+STOP / WAIT PATH [5.318 4.05 ] RAW 720 CLEAN 720
+Reference peaks m/s, m/s² 0.481 0.673
+轨迹 9 起点 [5.32 4.05] 终点 [6.25 4.05] 91 点
+TRACK [5.32 4.05] RAW 720 CLEAN 720
+LOCAL 10 relative [4. 0.] remaining 1.82
+STOP / WAIT PATH [5.73 4.05] RAW 720 CLEAN 720
+Reference peaks m/s, m/s² 0.48 0.67
+轨迹 10 起点 [5.73 4.05] 终点 [6.55 4.05] 86 点
+TRACK [5.732 4.05 ] RAW 720 CLEAN 720
+LOCAL 11 relative [4.3 0. ] remaining 1.54
+STOP / WAIT PATH [6.01 4.05] RAW 720 CLEAN 720
+Reference peaks m/s, m/s² 0.482 0.671
+轨迹 11 起点 [6.01 4.05] 终点 [6.85 4.05] 87 点
+TRACK [6.011 4.05 ] RAW 720 CLEAN 720
+LOCAL 12 relative [4.8 0. ] remaining 1.12
+STOP / WAIT PATH [6.433 4.05 ] RAW 720 CLEAN 720
+Reference peaks m/s, m/s² 0.48 0.677
+轨迹 12 起点 [6.43 4.05] 终点 [7.35 4.05] 90 点
+TRACK [6.435 4.05 ] RAW 720 CLEAN 720
+LOCAL 13 relative [5. 0.] remaining 0.74
+STOP / WAIT PATH [6.809 4.05 ] RAW 720 CLEAN 720
+Reference peaks m/s, m/s² 0.497 0.445
+轨迹 13 起点 [6.81 4.05] 终点 [7.55 4.05] 69 点
+WAIT NEW PATH [6.809 4.05 ] RAW 720 CLEAN 720
+TRACK [6.811 4.05 ] RAW 720 CLEAN 720
+MPC nearest reference sample error (cm) mean/max 0.3 0.81
+ARRIVED [7.524 4.05 ] RAW 720 CLEAN 720
+RESULT displacement [4.97368307 0.        ] error 0.026316931644186248 lateral 0.0 min L-infinity distance inf halt False recovery False
+PASS forward5

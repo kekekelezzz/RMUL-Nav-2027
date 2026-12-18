@@ -1,0 +1,33 @@
+[INFO] [1797495099.092567485] [rviz2]: Stereo is NOT SUPPORTED
+[INFO] [1797495099.092765497] [rviz2]: OpenGl version: 4.5 (GLSL 4.5)
+[INFO] [1797495099.228724407] [rviz2]: Stereo is NOT SUPPORTED
+雷达高度 0.3 m。保持起始位置与正前方标记。另开终端执行 bash run.sh save
+SAVE True /media/sf_RM-robomaster/RMUL_FixedGoal/demo_maps/20261217-161148-285888
+SAVED /media/sf_RM-robomaster/RMUL_FixedGoal/demo_maps/20261217-161148-285888
+现场地图 /media/sf_RM-robomaster/RMUL_FixedGoal/demo_maps/20261217-161148-285888 雷达离地高度 0.3 m
+现场地图 /media/sf_RM-robomaster/RMUL_FixedGoal/demo_maps/20261217-161148-285888 雷达离地高度 0.3 m
+请确认起点和朝向与建图时相同，检查红点与墙面重合，再用 2D Goal Pose 选择浅色空地。
+WAIT SENSOR [10.05 10.05] RAW 0 CLEAN 0
+CHECK ALIGN [10.05 10.05] RAW 0 CLEAN 1440
+目标太近或不在空闲区，请重新选择浅色区域
+现场目标 [11.25 10.05]
+STOP / WAIT PATH [10.05 10.05] RAW 0 CLEAN 1440
+Reference peaks m/s, m/s² 0.488 0.326
+轨迹 1 起点 [10.05 10.05] 终点 [11.25 10.05] 135 点
+WAIT MPC [10.05 10.05] RAW 0 CLEAN 1440
+TRACK [10.05 10.05] RAW 0 CLEAN 1440
+PASS field_observe position [0. 0.]
+现场地图 /media/sf_RM-robomaster/RMUL_FixedGoal/demo_maps/20261217-161148-285888 雷达离地高度 0.3 m
+请确认起点和朝向与建图时相同，检查红点与墙面重合，再用 2D Goal Pose 选择浅色空地。
+WAIT SENSOR [10.05 10.05] RAW 0 CLEAN 0
+CHECK ALIGN [10.05 10.05] RAW 0 CLEAN 1440
+目标太近或不在空闲区，请重新选择浅色区域
+现场目标 [11.25 10.05]
+STOP / WAIT PATH [10.05 10.05] RAW 0 CLEAN 1440
+Reference peaks m/s, m/s² 0.488 0.326
+轨迹 1 起点 [10.05 10.05] 终点 [11.25 10.05] 135 点
+TRACK [10.05 10.05] RAW 0 CLEAN 1440
+MPC nearest reference sample error (cm) mean/max 0.32 0.8
+ARRIVED [11.222 10.05 ] RAW 0 CLEAN 1440
+PASS field_drive position [1.17261315 0.        ]
+[INFO] [1797495144.177298365] [rclcpp]: signal_handler(SIGINT/SIGTERM)

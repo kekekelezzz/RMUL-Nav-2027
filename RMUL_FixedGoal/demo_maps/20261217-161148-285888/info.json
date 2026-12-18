@@ -1,0 +1,12 @@
+{
+  "height": 0.3,
+  "frames": 35,
+  "origin": [
+    10.05,
+    10.05
+  ],
+  "resolution": 0.1,
+  "field.pcd": "b8bc97f5e9ab471f306357c6b6c49ab3f424767a7efcccb74a70ce85737a0a76",
+  "navigation.pcd": "6250f763d49f596022bfb492dc17b8d203728cffdaf2d95cd3f3879b21add1b7",
+  "grid.npy": "ca42a88c939d0af3d6d8754ae0d043cd9185a27c23bc0c147cb489a512745dcb"
+}

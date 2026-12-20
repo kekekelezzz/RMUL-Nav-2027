@@ -1,0 +1,20 @@
+go_go_go_node:
+  ros__parameters:
+    # RMUL 地图中的仿真示例点，实车使用前须重新测量。
+    odom_to_map_x: 1.90
+    odom_to_map_y: 7.80
+    odom_to_map_yaw: 0.0
+    origin_x: 1.90
+    origin_y: 7.80
+    sign_x: 6.35
+    sign_y: 4.35
+    left_patrol_x: 6.35
+    left_patrol_y: 6.55
+    right_patrol_x: 6.35
+    right_patrol_y: 2.05
+    back_patrol_x: 1.65
+    back_patrol_y: 1.25
+    front_patrol_x: 10.95
+    front_patrol_y: 4.25
+    max_lin_speed: 0.7
+    max_lin_accel: 0.8

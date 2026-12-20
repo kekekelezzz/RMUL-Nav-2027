@@ -1,0 +1,73 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Class: ""
+  Enabled: true
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/SetInitialPose
+      Topic:
+        Value: /rmul_sim/initialpose
+    - Class: rviz_default_plugins/SetGoal
+      Topic:
+        Value: /rmul_sim/target
+    - Class: rviz_default_plugins/PublishPoint
+      Single click: false
+      Topic:
+        Value: /rmul_sim/clicked_point
+  Global Options:
+    Fixed Frame: map
+    Background Color: 35; 39; 46
+  Displays:
+    - Class: rviz_default_plugins/MarkerArray
+      Name: RMUL 2026
+      Enabled: true
+      Topic:
+        Value: /rmul_sim/map_view
+        Durability Policy: Transient Local
+    - Class: rviz_default_plugins/Map
+      Name: OccupancyGrid
+      Enabled: false
+      Topic:
+        Value: /rmul_sim/obstacle_grid_map
+        Durability Policy: Volatile
+    - Class: rviz_default_plugins/Path
+      Name: Path
+      Enabled: true
+      Color: 0; 155; 91
+      Line Style: Billboards
+      Line Width: 0.075
+      Offset:
+        X: 0
+        Y: 0
+        Z: 0.1
+      Topic:
+        Value: /rmul_sim/planned_path
+        Durability Policy: Volatile
+    - Class: rviz_default_plugins/Marker
+      Name: Points
+      Enabled: true
+      Topic:
+        Value: /rmul_sim/objects
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Corridors
+      Enabled: false
+      Topic:
+        Value: /rmul_sim/safe_corridors
+    - Class: rviz_default_plugins/MarkerArray
+      Name: AStar Candidate Collision
+      Enabled: false
+      Topic:
+        Value: /rmul_sim/replan_debug
+        Durability Policy: Transient Local
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Scale: 51
+      X: 6.3
+      Y: 4.3
+      Angle: 0
+Window Geometry:
+  Width: 1120
+  Height: 680

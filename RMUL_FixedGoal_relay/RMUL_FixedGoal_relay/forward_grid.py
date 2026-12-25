@@ -6,7 +6,7 @@ from scipy.spatial.transform import Rotation
 
 W,H=100,80
 BINS=720
-OBSTACLE_RADIUS=4  # 0.1 m cells, 9 x 9 square, real hits only.
+OBSTACLE_RADIUS=4  # Shared by obstacle inflation and both stopping windows (9 x 9).
 LIO_Z_OFFSET=.30  # Translation already applied by small_point_lio.cpp.
 # Coordinates in the initial odometry frame. No absolute heading is required.
 theta=(np.arange(BINS)+.5)*2*np.pi/BINS-np.pi
@@ -26,6 +26,15 @@ def planning_mask(occupied, unknown):
     # map block their own centres, but do not generate a margin.
     inflated=maximum_filter(occupied, size=2*OBSTACLE_RADIUS+1, mode='constant', cval=1)
     return inflated | unknown
+
+def stop_window_blocked(blocked, pos):
+    """Check the uninflated guard grid, including unknown cells and near hits."""
+    x,y=np.floor(np.asarray(pos)*10).astype(int)
+    h,w=blocked.shape
+    r=OBSTACLE_RADIUS
+    if not (r<=x<w-r and r<=y<h-r):
+        return True
+    return blocked[y-r:y+r+1,x-r:x+r+1].any()
 
 class LocalGrid:
     def __init__(self):

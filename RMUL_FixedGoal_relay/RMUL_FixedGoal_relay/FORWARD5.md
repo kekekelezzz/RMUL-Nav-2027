@@ -17,7 +17,7 @@ bash run.sh forward5
 
 - forward_grid.py 分开记录真实回波和未知格。遮挡、观测次数不足、数据过期都算未知。支柱本身若产生有效回波，仍按障碍物处理。地图外边界保留 4 格余量。
 - forward5.py 发给 C++ 的点云已经包含障碍物膨胀区和原始未知格。仅此模式设置 grid_radius:=0，防止动态层再次膨胀。/trial/obstacle_grid_map 是二值地图，RViz 的 Live local grid 叠加最新观测，白色为候选区域，灰蓝色为膨胀余量，深色为其余禁行区域。
-- 规划路径描述车身中心。独立的车身检查与 17×17 预测停车检查仍检查未知格。因此可能出现已有路径但状态为 WALL 或 OBSTACLE 的情况。禁止把有路径当作实车可通行的证明。
+- 障碍物膨胀、当前位置和预测停车位置共用 forward_grid.py 的 OBSTACLE_RADIUS=4，窗口均为 9×9。停车检查直接读取未膨胀的栅格，保留近距回波和未知格，窗口越出地图也会停车。车身轮廓检查独立生效，因此有路径时仍可能出现 WALL 或 OBSTACLE。
 - 只在尚未选出局部目标时，每 2 秒打印 CLEARANCE。start=UNKNOWN 表示起点未确认，HIT 表示回波占用，MARGIN 表示障碍或地图边界余量，PLANNER_BLOCKED 表示规划器仍判起点不可用，OUTSIDE 表示越界，FREE 表示起点可用但尚无能到达终点或至少推进 0.30 m 的连通目标。unknown、hits、margin、allowed 是格数，allowed 包括不与起点连通的格。
 
 在当前目录运行 python3 test_forward5.py 验证栅格逻辑，依赖 NumPy 和 SciPy。静止观察时禁止底盘运动，断开发射机构，不启动自瞄。实测雷达高度为 0.34 m 时，可使用 bash run.sh forward5 --observe --height 0.34 --goal 0 2 对比同一位置的左侧两米目标。

@@ -1,6 +1,6 @@
 """Offline grid regression, no USB or ROS publishers."""
 import numpy as np
-from forward_grid import LocalGrid, next_target, planning_mask, unit, filter_dense
+from forward_grid import LocalGrid, next_target, planning_mask, unit, filter_dense, stop_window_blocked
 
 # Registered cloud, translated odometry and a 90-degree yaw about the IMU.
 # lidar origin = (2,3,.2) + Rz(90) * (.25,0,0) + (0,0,.30).
@@ -54,6 +54,16 @@ assert solid[30:51,35:56].sum()==81 and solid[36:45,41:50].all()
 assert not solid[40,50] and not blind[40,46]
 assert blind[:4].all() and blind[:,:4].all()
 print('PASS isolated interior cell: unknown 1, obstacle 81, edge margin retained')
+
+# A single hit must block exactly the same centres for planning and stopping.
+# Check every map edge too, including the first valid and last valid centres.
+for y,x in np.ndindex(one.shape):
+    assert stop_window_blocked(one,((x+.5)/10,(y+.5)/10)) == solid[y,x], (x,y)
+assert not stop_window_blocked(one,(4.05,4.05))  # five cells from the hit
+assert stop_window_blocked(one,(4.15,4.05))      # four cells from the hit
+assert stop_window_blocked(one,(4.15,3.65))      # corner of the same window
+assert stop_window_blocked(empty,(-.05,4.05))
+print('PASS 9x9 planning and stopping windows agree on all 8000 centres')
 
 # A blind stripe beside the start must not cut a visible path. Moving the
 # same stripe across the path must still prevent a goal on the far side.

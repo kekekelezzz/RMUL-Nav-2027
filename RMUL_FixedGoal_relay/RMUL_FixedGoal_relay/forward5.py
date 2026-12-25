@@ -8,7 +8,8 @@ import sys
 from pathlib import Path
 import numpy as np
 import yaml
-from forward_grid import BINS, H, W, LIO_Z_OFFSET, LocalGrid, filter_dense, next_target, unit
+from forward_grid import (BINS, H, W, LIO_Z_OFFSET, LocalGrid, filter_dense,
+                          next_target, stop_window_blocked, unit)
 from visualization_msgs.msg import Marker
 import rclpy
 from sensor_msgs.msg import PointCloud2
@@ -160,11 +161,10 @@ class Forward(Trial):
         if status=='WAIT MPC' and now-self.route_time<.16:
             return zero,'WAIT NEW PATH'
         if status=='TRACK':
-            # Independently check the swept square over the next stopping distance.
+            # Use the planning radius at both ends of the predicted stop.
             ahead=self.pos+vel*(.25+norm(vel)/1.4)
             for xy in (self.pos,ahead):
-                x,y=np.floor(xy*10).astype(int)
-                if not (8<=x<W-8 and 8<=y<H-8) or self.static[y-8:y+9,x-8:x+9].any():
+                if stop_window_blocked(self.static,xy):
                     return zero,'OBSTACLE'
         return vel,status
 

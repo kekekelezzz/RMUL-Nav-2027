@@ -22,6 +22,7 @@ PARAM='path_planning/config/path_planning.params.yaml'
 config=yaml.safe_load(Path(PARAM).read_text())['path_planning_node']['ros__parameters']
 HOME=np.array([config['odom_to_map_x'],config['odom_to_map_y']])
 GOAL=np.array([6.10,4.35])
+BODY_SIDE_M=0.598  # Square footprint centred on the odometry reference point.
 clock=time.monotonic
 norm=np.linalg.norm
 
@@ -292,12 +293,12 @@ class Trial(Node,Display):
         vel=self.applied+change*min(1.,.7*self.period/max(norm(change),1e-9))
         direction=vel/max(norm(vel),1e-9)
         # Independent clearance check against obstacle cells and most recent returns.
+        projection=abs(math.sin(self.yaw))+abs(math.cos(self.yaw))
+        r=0.5*BODY_SIDE_M*projection
+        # Keep the original start-wall exception limited to near-axis orientations.
+        leaving=(not getattr(self,'site',None) and norm(self.pos-HOME)<.28 and direction[1]<-.7 and projection<1.04)
         for d in (0.,.06,.12):
             x,y=self.pos+d*direction
-            # Project a 1 m square onto map axes. Only allow departure away
-            # from the upper wall in the measured start pocket.
-            r=.5*(abs(math.sin(self.yaw))+abs(math.cos(self.yaw)))
-            leaving=(not getattr(self,'site',None) and norm(self.pos-HOME)<.28 and direction[1]<-.7 and r<.52)
             top=min(y+r,8.2999) if leaving else y+r-.00001
             if x-r<0 or y-r<0 or x+r>=self.static.shape[1]/10 or y+r>=self.static.shape[0]/10: return zero,'BOUNDS'
             if self.static[int((y-r)*10):int(top*10)+1,int((x-r)*10):int((x+r)*10)+1].any():
@@ -378,7 +379,7 @@ class Trial(Node,Display):
             if len(pts)<2: line.action=Marker.DELETE
             self.lines[i].publish(line)
         if self.selected: objects.append(mark(0,Marker.SPHERE,*GOAL,.32,(1.,.7,0.,1.)))
-        car=mark(1,Marker.CUBE,*self.pos,1.,(.0,.4,1.,.45))
+        car=mark(1,Marker.CUBE,*self.pos,BODY_SIDE_M,(.0,.4,1.,.45))
         car.scale.z=.04
         car.pose.orientation.z,car.pose.orientation.w=math.sin(self.yaw/2),math.cos(self.yaw/2)
         objects.append(car)

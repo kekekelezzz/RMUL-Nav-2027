@@ -13,10 +13,22 @@ for name in ('cmd_t','map_t','scan_t','odom_t','clean_t'):
     setattr(v,name,1.)
     check('WAIT MPC' if name=='cmd_t' else 'WAIT SENSOR')
     setattr(v,name,2.)
-v.dynamic=np.array([[1.9,7.16]])
+# The last lookahead sample is 0.12 m ahead. A 598 mm square plus
+# 0.07 m dynamic clearance reaches 0.489 m straight and ~0.613 m at 45 deg.
+v.dynamic=np.array([HOME-[0.,.55]])
+check('TRACK')
+v.yaw=np.pi/4
+check('OBSTACLE')
+v.yaw=0.
+v.dynamic=np.array([HOME-[0.,.48]])
 check('OBSTACLE')
 v.dynamic=np.empty((0,2))
 v.static[72,19]=True
+check('TRACK')
+v.yaw=np.pi/4
+check('WALL')
+v.yaw=0.
+v.static[73,19]=True
 check('WALL')
 v.path=np.empty((0,2))
 check('STOP / WAIT PATH')

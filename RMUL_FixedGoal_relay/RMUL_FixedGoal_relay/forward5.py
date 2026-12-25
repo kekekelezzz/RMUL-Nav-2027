@@ -61,7 +61,7 @@ class LocalGrid:
 def next_target(free,blocked,pos,goal):
     # Four-connected reachability only. Apply the same square margin to
     # the latest scan as the planner applies to its own asynchronous grid.
-    allowed=free & ~maximum_filter(blocked,size=17,mode='constant',cval=1)
+    allowed=free & ~maximum_filter(blocked,size=9,mode='constant',cval=1)
     x,y=np.floor(pos*10).astype(int)
     if not (0<=x<W and 0<=y<H and allowed[y,x]): return None
     regions,_=label(allowed)
@@ -278,7 +278,7 @@ def main():
         common=['-p','use_odom_tf:=false','-p','odom_to_map_x:=2.55','-p','odom_to_map_y:=4.05']
         topics=['goal_pose','planned_path','planned_trajectory','obstacle_grid_map','safe_corridors','grid_cells','trajectory_vel','replan_debug']
         start('ros2','run','path_planning','path_planning_node','--ros-args','--params-file',PARAM,*common,
-              '-p','map_size_x:=100','-p','map_size_y:=80','-p','grid_radius:=8','-p','field_mode:=true',
+              '-p','map_size_x:=100','-p','map_size_y:=80','-p','grid_radius:=4','-p','field_mode:=true',
               '-p','enable_load_global_map_from_pcd:=false','-r','/cloud_registered:=/forward5/obstacles',
               *[v for t in topics for v in ['-r','/'+t+':=/trial/'+t]])
         start('ros2','run','go_go_go','go_go_go_node','--ros-args','--params-file','go_go_go/config/go_go_go.params.yaml',

@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 import numpy as np
-from scipy.ndimage import label,maximum_filter
+from forward_grid import BINS, H, W, LocalGrid, next_target, unit
 from visualization_msgs.msg import Marker
 import rclpy
 from sensor_msgs.msg import PointCloud2
@@ -19,62 +19,6 @@ from trial import Trial, HOME, GOAL, PARAM, clock, norm
 from field import xyz
 from aim_relay import AimRelay
 
-W,H=100,80
-BINS=720
-# Coordinates in the initial odometry frame. No absolute heading is required.
-theta=(np.arange(BINS)+.5)*2*np.pi/BINS-np.pi
-unit=np.column_stack([np.cos(theta),np.sin(theta)])
-ranges=np.arange(1,142)*.065
-
-class LocalGrid:
-    def __init__(self):
-        self.seen=np.full((H,W),-np.inf)
-        self.hit=self.seen.copy()
-        self.count=np.zeros((H,W),np.uint8)
-        self.blocked=np.ones((H,W),bool)
-
-    def update(self,points,pos,now):
-        delta=points[:,:2]-pos
-        radius=norm(delta,axis=1)
-        bins=(np.floor((np.arctan2(delta[:,1],delta[:,0])+np.pi)*BINS/(2*np.pi)).astype(int)%BINS)
-        hit=(points[:,2]>.08)&(points[:,2]<1.25)
-        floor=abs(points[:,2])<=.08
-        end=np.zeros(BINS)
-        nearest=np.full(BINS,np.inf)
-        np.maximum.at(end,bins[hit|floor],radius[hit|floor])
-        np.minimum.at(nearest,bins[hit],radius[hit])
-        # A beam may clear cells only up to the closest obstacle in its sector.
-        ray,j=np.nonzero(ranges[None,:]<np.minimum(end,nearest)[:,None]-.035)
-        x,y=np.floor((pos+unit[ray]*ranges[j,None])*10).astype(int).T
-        valid=(x>0)&(x<W-1)&(y>0)&(y<H-1)
-        xx,yy=x[valid],y[valid]
-        self.count[now-self.seen>2.]=0
-        self.seen[yy,xx]=now
-        self.count[yy,xx]=np.minimum(self.count[yy,xx]+1,10)
-        px,py=np.floor(points[hit,:2]*10).astype(int).T
-        valid=(px>=0)&(px<W)&(py>=0)&(py<H)
-        self.hit[py[valid],px[valid]]=now
-        self.count[py[valid],px[valid]]=0
-        self.blocked=(self.count<2)|(now-self.hit<.48)|(now-self.seen>2.)
-        return points[hit,:2]
-
-def next_target(free,blocked,pos,goal):
-    # Four-connected reachability only. Apply the same square margin to
-    # the latest scan as the planner applies to its own asynchronous grid.
-    allowed=free & ~maximum_filter(blocked,size=9,mode='constant',cval=1)
-    x,y=np.floor(pos*10).astype(int)
-    if not (0<=x<W and 0<=y<H and allowed[y,x]): return None
-    regions,_=label(allowed)
-    reached=regions==regions[y,x]
-    gx,gy=np.floor(goal*10).astype(int)
-    if reached[gy,gx]: return goal.copy()
-    row,col=np.nonzero(reached)
-    pts=(np.column_stack([col,row])+.5)/10
-    dist=norm(pts-goal,axis=1)
-    best=dist.argmin()
-    if norm(pos-goal)-dist[best]<.30: return None
-    return pts[best]
-
 class Forward(Trial):
     def __init__(self,args):
         HOME[:]=[2.55,4.05]
@@ -84,6 +28,7 @@ class Forward(Trial):
         self.mode='test' if args.headless else f'{mode} ({args.goal[0]:g},{args.goal[1]:g})m'
         self.waypoint=None
         self.last_pick=0.
+        self.last_clearance_log=-float('inf')
         self.stages=0
         self.args=args
         self.local=LocalGrid()
@@ -102,7 +47,9 @@ class Forward(Trial):
         self.map_t=clock()
         self.free=np.array(m.data).reshape(H,W)==0
         if self.static is None: self.static=np.ones((H,W),bool)
-        if not self.start_scan: m.data[:]=m.data.__class__('b',[100]*(W*H))
+        # The C++ dynamic layer receives a binary pre-inflated mask. Restore
+        # RViz's grey margin layer without opening any cells for planning.
+        m.data=m.data.__class__('b',self.local.display_grid(self.free).ravel().tolist())
         self.draw_map(m)
 
     def registered(self,m):
@@ -117,8 +64,8 @@ class Forward(Trial):
         self.dynamic=self.local.update(points,self.pos,now)
         self.static=self.local.blocked
         if not self.start_scan: self.start_scan=now
-        # Publish the occupied and unknown cells in odom, in metres.
-        y,x=np.nonzero(self.static)
+        # Send a single complete mask. The planner must not inflate it again.
+        y,x=np.nonzero(self.local.planning_blocked)
         data=np.column_stack([(x+.5)/10-HOME[0],(y+.5)/10-HOME[1],np.full(len(x),.35)])
         self.obstacle_pub.publish(create_cloud_xyz32(m.header,data))
         self.scan_t=self.last_pub=now
@@ -159,7 +106,7 @@ class Forward(Trial):
         if self.free is None: return zero,'WAIT SCAN'
         if now-self.last_pick>.22 and (self.waypoint is None or near or pending):
             self.last_pick=now
-            candidate=next_target(self.free,self.local.blocked,self.pos,GOAL)
+            candidate=next_target(self.free,self.local.planning_blocked,self.pos,GOAL)
             if candidate is not None and (self.waypoint is None or
                     norm(candidate-self.target)>.25 or
                     (not final and norm(candidate-GOAL)<.01)):
@@ -170,7 +117,15 @@ class Forward(Trial):
                 self.cmd_t=0.
                 print('LOCAL',self.stages,'relative',(self.target-HOME).round(2),
                       'remaining',round(norm(self.pos-GOAL),2))
-        if self.waypoint is None: return zero,'WAIT CLEARANCE'
+        if self.waypoint is None:
+            if now-self.last_clearance_log>=2.:
+                self.last_clearance_log=now
+                state=self.local.start_state(self.free,self.pos)
+                print('CLEARANCE start='+state,
+                      'unknown',self.local.unknown.sum(),'hits',self.local.occupied.sum(),
+                      'margin',(self.local.planning_blocked & ~self.local.blocked).sum(),
+                      'allowed',(self.free & ~self.local.planning_blocked).sum())
+            return zero,'WAIT CLEARANCE'
         if norm(self.target-GOAL)>.01 and norm(self.pos-self.target)<.06:
             return zero,'WAIT CLEARANCE'
         vel,status=super().velocity(now)
@@ -278,7 +233,7 @@ def main():
         common=['-p','use_odom_tf:=false','-p','odom_to_map_x:=2.55','-p','odom_to_map_y:=4.05']
         topics=['goal_pose','planned_path','planned_trajectory','obstacle_grid_map','safe_corridors','grid_cells','trajectory_vel','replan_debug']
         start('ros2','run','path_planning','path_planning_node','--ros-args','--params-file',PARAM,*common,
-              '-p','map_size_x:=100','-p','map_size_y:=80','-p','grid_radius:=4','-p','field_mode:=true',
+              '-p','map_size_x:=100','-p','map_size_y:=80','-p','grid_radius:=0','-p','field_mode:=true',
               '-p','enable_load_global_map_from_pcd:=false','-r','/cloud_registered:=/forward5/obstacles',
               *[v for t in topics for v in ['-r','/'+t+':=/trial/'+t]])
         start('ros2','run','go_go_go','go_go_go_node','--ros-args','--params-file','go_go_go/config/go_go_go.params.yaml',

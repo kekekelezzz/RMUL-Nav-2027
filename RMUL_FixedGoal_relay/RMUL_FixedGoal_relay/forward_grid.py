@@ -2,14 +2,24 @@
 import numpy as np
 from numpy.linalg import norm
 from scipy.ndimage import label, maximum_filter
+from scipy.spatial.transform import Rotation
 
 W,H=100,80
 BINS=720
 OBSTACLE_RADIUS=4  # 0.1 m cells, 9 x 9 square, real hits only.
+LIO_Z_OFFSET=.30  # Translation already applied by small_point_lio.cpp.
 # Coordinates in the initial odometry frame. No absolute heading is required.
 theta=(np.arange(BINS)+.5)*2*np.pi/BINS-np.pi
 unit=np.column_stack([np.cos(theta),np.sin(theta)])
 ranges=np.arange(1,142)*.065
+
+def filter_dense(points, position, quaternion, extrinsic_t, min_distance):
+    """Range in /cloud_registered before HOME and installation-height corrections."""
+    # Point-LIO publishes R_imu * (R_ext * point + t_ext) + p_imu + z_offset.
+    center=Rotation.from_quat(quaternion).apply(extrinsic_t)+position
+    center[2]+=LIO_Z_OFFSET
+    delta=points-center
+    return points[np.einsum('ij,ij->i',delta,delta) >= min_distance**2]
 
 def planning_mask(occupied, unknown):
     # Preserve clearance at the map boundary. Unknown cells inside the

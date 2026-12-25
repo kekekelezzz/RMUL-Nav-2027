@@ -37,17 +37,17 @@ run.sh 会在隔离导航到域 94 之前记录当前终端的 ROS_DOMAIN_ID 和
 
 ## 4　无预建图的固定目标实测
 
-先用下列命令观察。示例高度 0.30 米须换成实测值。相对坐标按启动时车头前方为 +X、左侧为 +Y，要求安装轴向已校准。示例为左侧 2 米。
+先用下列命令观察。示例高度 0.34 米须换成实测值。相对坐标按启动时车头前方为 +X、左侧为 +Y，要求安装轴向已校准。示例为左侧 2 米。
 
 ```bash
 cd ~/RMUL_FixedGoal_relay
-bash run.sh forward5 --observe --height 0.30 --goal 0 2
+bash run.sh forward5 --observe --height 0.34 --goal 0 2
 ```
 
 确认图中目标、朝向、通道、点云和定位正确，能持续 TRACK。用 Ctrl+C 退出观察。进行实车联调时保持自瞄运行。
 
 ```bash
-bash run.sh forward5 --drive --height 0.30 --goal 0 2
+bash run.sh forward5 --drive --height 0.34 --goal 0 2
 ```
 
 1. 核对目标、雷达高度和保护条件后输入 CHECK。转发进程等待自瞄订阅者，建立后以约 40 Hz 发零。保持车体静止初始化。另开与自瞄同环境的终端运行 `ros2 topic echo /target_pos`，确认初始值为 [0, 0]。

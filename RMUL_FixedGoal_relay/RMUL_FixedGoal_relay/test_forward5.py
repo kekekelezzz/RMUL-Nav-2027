@@ -1,6 +1,16 @@
 """Offline grid regression, no USB or ROS publishers."""
 import numpy as np
-from forward_grid import LocalGrid, next_target, planning_mask, unit
+from forward_grid import LocalGrid, next_target, planning_mask, unit, filter_dense
+
+# Registered cloud, translated odometry and a 90-degree yaw about the IMU.
+# lidar origin = (2,3,.2) + Rz(90) * (.25,0,0) + (0,0,.30).
+center=np.array([2.,3.25,.5])
+points=center+np.array([[.499,0,0],[.5,0,0],[.501,0,0],[0,.4,.31],[0,.4,0]])
+kept=filter_dense(points,[2.,3.,.2],[0,0,1,1],[.25,0,0],.5)
+assert np.array_equal(kept,points[[1,2,3]])
+assert len(filter_dense(points[:1],[2.,3.,.2],[0,0,1,1],[.25,0,0],.5))==0
+print('PASS dense cloud 3D cutoff at 0.50 m with translated and rotated lidar')
+
 g=LocalGrid()
 origin=np.array([2.55,4.05])
 floor=np.column_stack([origin+unit*8.,np.zeros(len(unit))])

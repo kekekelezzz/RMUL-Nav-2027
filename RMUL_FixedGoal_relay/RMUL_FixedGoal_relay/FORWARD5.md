@@ -20,7 +20,9 @@ bash run.sh forward5
 - 规划路径描述车身中心。独立的车身检查与 17×17 预测停车检查仍检查未知格。因此可能出现已有路径但状态为 WALL 或 OBSTACLE 的情况。禁止把有路径当作实车可通行的证明。
 - 只在尚未选出局部目标时，每 2 秒打印 CLEARANCE。start=UNKNOWN 表示起点未确认，HIT 表示回波占用，MARGIN 表示障碍或地图边界余量，PLANNER_BLOCKED 表示规划器仍判起点不可用，OUTSIDE 表示越界，FREE 表示起点可用但尚无能到达终点或至少推进 0.30 m 的连通目标。unknown、hits、margin、allowed 是格数，allowed 包括不与起点连通的格。
 
-在当前目录运行 python3 test_forward5.py 验证栅格逻辑，依赖 NumPy 和 SciPy。静止观察时禁止底盘运动，断开发射机构，不启动自瞄。实测雷达高度为 0.30 m 时，可使用 bash run.sh forward5 --observe --height 0.3 --goal 0 2 对比同一位置的左侧两米目标。
+在当前目录运行 python3 test_forward5.py 验证栅格逻辑，依赖 NumPy 和 SciPy。静止观察时禁止底盘运动，断开发射机构，不启动自瞄。实测雷达高度为 0.34 m 时，可使用 bash run.sh forward5 --observe --height 0.34 --goal 0 2 对比同一位置的左侧两米目标。
+
+实机观察默认高度 0.34 m。独立版按最近的里程计位姿与 mid360.yaml 的雷达外参计算扫描中心，规划和红点显示仅使用三维距离至少 0.50 m 的配准点，红点直径 0.03 m。底层点云话题不变。独立停车检查仍使用过滤前的近距回波，所以红点消失不代表车身附近没有障碍。
 
 ## 无硬件复现
 

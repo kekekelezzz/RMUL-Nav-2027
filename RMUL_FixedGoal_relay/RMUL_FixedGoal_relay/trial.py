@@ -27,7 +27,9 @@ clock=time.monotonic
 norm=np.linalg.norm
 
 class Trial(Node,Display):
-    def __init__(self,mode,site=None):
+    obstacle_diameter=.15
+
+    def __init__(self,mode,site=None,*,height=.30):
         super().__init__('fixed_goal_trial')
         self.sim=mode in ('sim','test')
         self.mode=mode
@@ -35,7 +37,7 @@ class Trial(Node,Display):
         self.selected=not site
         self.align=0.
         self.align_frames=0
-        self.height=.30
+        self.height=height
         self.free=None
         if site:
             import field
@@ -200,6 +202,7 @@ class Trial(Node,Display):
         if self.chassis and norm(HOME+v[:2]-self.pos)>.12:
             raise RuntimeError('定位跳变，停止测试')
         self.pos=HOME+v[:2]
+        self.odom_pose=m.pose.pose
         self.yaw=math.atan2(2*(q.w*q.z+q.x*q.y),1-2*(q.y*q.y+q.z*q.z))
         self.odom_t=clock()
 
@@ -384,8 +387,9 @@ class Trial(Node,Display):
         car.pose.orientation.z,car.pose.orientation.w=math.sin(self.yaw/2),math.cos(self.yaw/2)
         objects.append(car)
         objects.append(mark(2,Marker.SPHERE,*self.pos,.24,(0.,.35,1.,1.)))
-        dot=mark(3,Marker.SPHERE_LIST,0.,0.,.15,(1.,.1,.05,1.))
-        dot.points=[Point(x=float(x),y=float(y)) for x,y in self.dynamic[::max(1,len(self.dynamic)//800)]]
+        dot=mark(3,Marker.SPHERE_LIST,0.,0.,self.obstacle_diameter,(1.,.1,.05,1.))
+        visible=getattr(self,'visible_hits',self.dynamic)
+        dot.points=[Point(x=float(x),y=float(y)) for x,y in visible[::max(1,len(visible)//800)]]
         if not dot.points: dot.action=Marker.DELETE
         objects.append(dot)
         label=mark(4,Marker.TEXT_VIEW_FACING,6.3,8.95,.26,(1.,1.,1.,1.))

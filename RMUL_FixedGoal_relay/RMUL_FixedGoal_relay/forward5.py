@@ -7,7 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 import numpy as np
-from forward_grid import BINS, H, W, LocalGrid, next_target, unit
+import yaml
+from forward_grid import BINS, H, W, LIO_Z_OFFSET, LocalGrid, filter_dense, next_target, unit
 from visualization_msgs.msg import Marker
 import rclpy
 from sensor_msgs.msg import PointCloud2
@@ -19,11 +20,15 @@ from trial import Trial, HOME, GOAL, PARAM, clock, norm
 from field import xyz
 from aim_relay import AimRelay
 
+LIDAR_HEIGHT=.34
+
 class Forward(Trial):
+    obstacle_diameter=.03
+
     def __init__(self,args):
         HOME[:]=[2.55,4.05]
         GOAL[:]=HOME+args.goal
-        super().__init__('sim' if args.sim else 'forward5')
+        super().__init__('sim' if args.sim else 'forward5',height=args.height)
         mode='SIM' if args.sim else 'DRIVE' if args.drive else 'OBSERVE'
         self.mode='test' if args.headless else f'{mode} ({args.goal[0]:g},{args.goal[1]:g})m'
         self.waypoint=None
@@ -32,6 +37,12 @@ class Forward(Trial):
         self.stages=0
         self.args=args
         self.local=LocalGrid()
+        if not self.sim:
+            lidar=yaml.safe_load(Path('mid360.yaml').read_text())['small_point_lio']['ros__parameters']
+            self.dense_min_distance=float(lidar['min_distance'])
+            self.extrinsic_t=np.asarray(lidar['extrinsic_T'],dtype=float)
+            self.guard_grid=LocalGrid()
+            self.odom_pose=None
         self.obstacle_pub=self.create_publisher(PointCloud2,'/forward5/obstacles',1)
         self.lateral=0.
         self.min_clearance=float('inf')
@@ -58,11 +69,26 @@ class Forward(Trial):
         if now-self.odom_t>.30 or now-self.last_pub<.06: return
         points=xyz(m)
         if not len(points): return
+        if not self.sim:
+            if self.odom_pose is None: return
+            p,q=self.odom_pose.position,self.odom_pose.orientation
+            if not np.isfinite(p.z): return
+            raw=points
+            points=filter_dense(raw,[p.x,p.y,p.z],[q.x,q.y,q.z,q.w],
+                                self.extrinsic_t,self.dense_min_distance)
+            points[:,2]+=self.height-LIO_Z_OFFSET
         points[:,:2]+=HOME
-        if not self.sim: points[:,2]+=self.args.height-.30
         if np.count_nonzero((points[:,2]>=-.08)&(points[:,2]<1.25))<30: return
         self.dynamic=self.local.update(points,self.pos,now)
         self.static=self.local.blocked
+        if not self.sim:
+            # The range cutoff is for planning and rendering only. Keep near
+            # returns and their shadows for the independent stopping checks.
+            self.visible_hits=self.dynamic
+            raw[:,:2]+=HOME
+            raw[:,2]+=self.height-LIO_Z_OFFSET
+            self.dynamic=self.guard_grid.update(raw,self.pos,now)
+            self.static=self.static | self.guard_grid.blocked
         if not self.start_scan: self.start_scan=now
         # Send a single complete mask. The planner must not inflate it again.
         y,x=np.nonzero(self.local.planning_blocked)
@@ -206,7 +232,7 @@ def main():
     if args.height is None and args.drive:
         try: args.height=float(input('输入实测雷达离地高度（米）：'))
         except ValueError: parser.error('请填写以米为单位的高度')
-    if args.height is None: args.height=.30
+    if args.height is None: args.height=LIO_Z_OFFSET if args.sim else LIDAR_HEIGHT
     if not .1<=args.height<=2: parser.error('height 单位为米，范围 0.1 到 2')
     if not args.sim and (args.clear or args.headless): parser.error('仅模拟支持 --clear 和 --headless')
     if args.sim: os.environ['ROS_DOMAIN_ID']='98' if args.headless else '97'
@@ -225,7 +251,7 @@ def main():
         jobs.append(subprocess.Popen(cmd,start_new_session=True,stdout=log,stderr=subprocess.STDOUT))
         return jobs[-1]
     try:
-        if not args.sim: print('雷达高度',args.height,'m，保持静止初始化。')
+        if not args.sim: print('雷达高度',args.height,'m，导航稠密点云最小距离',node.dense_min_distance,'m，保持静止初始化。')
         print(node.mode,'起点 [0,0]，目标',args.goal,'不加载 PCD，不需选点。')
         if args.drive:
             node.chassis=AimRelay()

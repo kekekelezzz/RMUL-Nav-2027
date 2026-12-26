@@ -29,8 +29,9 @@ norm=np.linalg.norm
 class Trial(Node,Display):
     obstacle_diameter=.15
 
-    def __init__(self,mode,site=None,*,height=.30):
+    def __init__(self,mode,site=None,*,height=.30,odom_frame='odom'):
         super().__init__('fixed_goal_trial')
+        self.odom_frame=odom_frame
         self.sim=mode in ('sim','test')
         self.mode=mode
         self.site=site
@@ -78,15 +79,15 @@ class Trial(Node,Display):
         self.create_subscription(MultiDOFJointTrajectory,'/trial/planned_trajectory',self.route,2)
         self.create_subscription(PointCloud2,'/livox/filtered_points',self.filtered,qos_profile_sensor_data)
         self.tf=StaticTransformBroadcaster(self)
-        transforms=[]
-        for parent,child,x,y,z in [('map','odom',*HOME,0.),('base_link','livox_frame',0.,0.,self.height)]:
+        self.static_transforms=[]
+        for parent,child,x,y,z in [('map',odom_frame,*HOME,0.),('base_link','livox_frame',0.,0.,self.height)]:
             t=TransformStamped()
             t.header=Header(frame_id=parent,stamp=self.stamp())
             t.child_frame_id=child
             t.transform.translation.x,t.transform.translation.y,t.transform.translation.z=x,y,z
             t.transform.rotation.w=1.
-            transforms.append(t)
-        self.tf.sendTransform(transforms)
+            self.static_transforms.append(t)
+        self.tf.sendTransform(self.static_transforms)
         if self.sim:
             self.odom=self.create_publisher(Odometry,'/Odometry',2)
             self.cloud=self.create_publisher(PointCloud2,'/cloud_registered',2)
@@ -195,7 +196,7 @@ class Trial(Node,Display):
         return True
 
     def localize(self,m):
-        if m.header.frame_id!='odom' or not self.fresh('pose',m): return
+        if m.header.frame_id!=self.odom_frame or not self.fresh('pose',m): return
         p,q=m.pose.pose.position,m.pose.pose.orientation
         v=np.array([p.x,p.y,q.x,q.y,q.z,q.w])
         if not np.isfinite(v).all() or abs(norm(v[2:])-1)>.01: return

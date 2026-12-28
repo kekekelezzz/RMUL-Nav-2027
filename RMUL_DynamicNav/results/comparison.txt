@@ -1,0 +1,13 @@
+[previous local forward5 --sim --headless]
+RESULT displacement [ 4.97679562e+00 -8.61927488e-04] error 0.02322038547904294 lateral 0.5253120757796945 min L-infinity distance 0.5267246912599317 halt False recovery False
+RuntimeError: detour or stop/recovery missing
+[before side step]
+GUARD WALL UNKNOWN cells 1 post_points 0
+最近阻挡格 [列 行] [29 43] 前/左(m) [0.4 0.3] 距车心(m) 0.5
+RuntimeError: ('启动联测超时', 'WALL', '车身扫过未知区域')
+[new RViz demo]
+BLOCKED t=6.652s speed=0 plan=3
+RESUMED t=11.602s stopped=4.950s plan=4
+MPC nearest reference sample error (cm) mean/max 0.31 0.81
+RESULT displacement [ 4.97458608 -0.00785014] error 0.02659872312298537 lateral 0.8852966798338828 min L-infinity distance 0.9729277993334331 halt True recovery True
+METRICS elapsed=17.340s peak=0.480m/s plans=4

@@ -1,0 +1,7 @@
+phase,run,zero_samples_before_wall,zero_times_s,blocked_duration_s,arrival_time_s
+before_buffer,1,2,1.1016 5.3986,5.0,17.9966
+before_buffer,2,2,1.154 5.3963,5.002,18.0022
+before_buffer,3,2,1.0511 5.4516,4.894,17.9006
+matched_buffer,1,0,,5.052,17.4505
+matched_buffer,2,0,,4.894,17.2507
+matched_buffer,3,0,,4.898,17.2542

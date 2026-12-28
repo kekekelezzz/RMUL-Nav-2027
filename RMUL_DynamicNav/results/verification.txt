@@ -1,0 +1,32 @@
+Ran 26 tests in 0.304s
+OK
+PASS dense cloud 3D cutoff at 0.50 m with translated and rotated lidar
+PASS unknown, scan confirmation, obstacle, hold, clearing, stale space
+PASS reachable endpoint, unknown region, disconnected goal and stalled frontier
+PASS isolated interior cell: unknown 1, obstacle 81, edge margin retained
+PASS 9x9 planning and stopping windows agree on all 8000 centres
+PASS no blind halo, obstacle margin retained, no crossing unknown stripe
+PASS scan shadows, raw guard mask, start diagnostics and RViz colours
+PASS input loss, object, wall, no path and arrival
+PASS braking with 30, 50, 80 ms updates
+PASS arm delay, blocked zero, recovery, sensor/MPC loss and enter stop
+PASS forward5 zero, stall, path loss, fresh countdown and manual ARM
+PASS axes, limits, identity, conflict, invalid frames and receiver loss
+PASS ROS subscriber stop/resume/exit 29 frames
+PASS ROS subscriber watchdog 30 frames
+PASS narrow detour through a single row of safe centres
+PASS touching blind corners block diagonal passage
+PASS new route after reopening the narrow passage
+[dynamic_1]
+[dynamic_2]
+[dynamic_3]
+[slow_1]
+[slow_2]
+[left]
+[short_sight]
+[first_drive_sim]
+[bench]
+PASS BENCH frames=624 peak=119.87mm/s stop=1.720s error=2.63cm goal=[1.   0.35] measured=[0.9752 0.3413] final=(0,0)
+[bench_edge]
+PASS BENCH frames=700 peak=120.00mm/s side=-0.393m error=2.68cm goal=[1. 0.] measured=[ 0.9737 -0.0052] final=(0,0)
+PASS verify 10

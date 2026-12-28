@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+*.log
+*.bag
+*.db3
+*.mcap
+build/
+install/
+log/

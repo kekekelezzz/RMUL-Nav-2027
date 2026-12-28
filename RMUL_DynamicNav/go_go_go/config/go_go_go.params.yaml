@@ -1,0 +1,9 @@
+go_go_go_node:
+  ros__parameters:
+    # 里程计原点在局部地图中的位置，目标由启动命令给定。
+    odom_to_map_x: 2.55
+    odom_to_map_y: 4.05
+    odom_to_map_yaw: 0.0
+    # 实车默认平移上限。仿真入口可覆盖。下游另有速度和制动检查。
+    max_lin_speed: 0.12
+    max_lin_accel: 0.8

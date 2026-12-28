@@ -1,0 +1,9 @@
+case,goal_x_m,goal_y_m,error_cm,max_lateral_m,peak_speed_mps,blocked_stop_s,elapsed_s,trajectory_count,zero_samples_before_wall
+dynamic_1,5.0,0.0,2.58,0.886,0.48,4.956,17.3023,4,0
+dynamic_2,5.0,0.0,2.5,0.885,0.48,5.0,17.3519,4,0
+dynamic_3,5.0,0.0,2.61,0.9,0.48,4.95,17.2988,4,0
+slow_1,5.0,0.0,3.67,0.81,0.12,18.547,65.6439,4,0
+slow_2,5.0,0.0,3.64,0.807,0.12,18.396,65.5513,4,0
+left,0.0,2.0,2.64,0.0,0.48,,4.8509,1,
+short_sight,5.0,0.0,2.59,0.0,0.48,,11.1527,5,
+first_drive_sim,0.5,0.0,3.2,0.0,0.12,,4.1018,1,

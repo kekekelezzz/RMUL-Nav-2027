@@ -37,7 +37,8 @@ private:
     // 设置目标
     void goalCallback(const geometry_msgs::msg::PoseStamped::SharedPtr msg);
     // 规划路径，主要
-    void planPath(const MapNode& start, const MapNode& goal);
+    enum class Reason { Required, Shortcut, Wider };
+    void planPath(const MapNode& start, const MapNode& goal, Reason reason = Reason::Required);
     // 发布路径，使用 Eigen::Vector2d 格式来包含二维位置
     void publishPath(const std::vector<Eigen::Vector2d>& path);
     // 发布轨迹，使用 TrajOpt::Sample 格式来包含位置/速度/时间

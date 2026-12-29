@@ -1,5 +1,6 @@
 """Sequential, reproducible ROS tests. All outputs stay in a new results folder."""
 import csv
+import argparse
 import math
 import os
 from pathlib import Path
@@ -44,9 +45,54 @@ def summarize(trace,log,expected,limit,dynamic):
             stopped,rows[-1]['time_s'],rows[-1]['route'],zeros]
 
 
+def summarize_left(trace,opts,log):
+    with trace.open(encoding='utf-8') as stream:
+        rows=list(csv.DictReader(stream))
+    scene='clear' if '--clear' in opts else (
+        opts[opts.index('--scene')+1] if '--scene' in opts else 'cross')
+    limit=.12 if '--slow' in opts else .48
+    times=[float(r['time_s']) for r in rows]
+    speed=[float(r['speed_mps']) for r in rows]
+    xy=[(float(r['forward_m']),float(r['left_m'])) for r in rows]
+    assert all(a<b for a,b in zip(times,times[1:]))
+    assert all(v==0 or r['state']=='TRACK' for r,v in zip(rows,speed))
+    assert max(speed)<=limit+.00001 and min(speed)>=0.
+    assert rows[-1]['state']=='ARRIVED' and speed[-1]==0.
+    error=math.dist(xy[-1],(0.,2.))
+    assert error<.045
+    side=max(abs(x) for x,y in xy)
+    distance=sum(math.dist(a,b) for a,b in zip([(0.,0.)]+xy,xy))
+    gap=stop=''
+    if scene=='clear':
+        assert side<.08
+    else:
+        assert 'PASS forward5 left '+scene in log
+        gap=min(float(r['center_m']) for r in rows if r['center_m'])
+        assert gap>=.50
+        if scene in ('standing','cross'):
+            assert side>=.80
+            if scene=='standing' or '--slow' in opts:
+                assert any(r['goal_unknown']=='1' for r in rows)
+                assert sum(r['state']=='TRACK' and r['goal_unknown']=='1' and v>0
+                           for r,v in zip(rows,speed))>0
+        if scene in ('blocked','release'):
+            first=next(i for i,r in enumerate(rows) if r['obstacle']=='1'
+                       and r['state']=='STOP / WAIT PATH' and speed[i]==0)
+            resumed=next(i for i in range(first+1,len(rows)) if speed[i]>0)
+            assert rows[resumed]['obstacle']=='0' and int(rows[resumed]['route'])>int(rows[first]['route'])
+            stop=round(times[resumed]-times[first],3)
+    print(f'  {scene} 用时 {times[-1]:.2f} s，里程 {distance:.3f} m，'
+          f'终点误差 {100*error:.2f} cm，末速 {speed[-1]:.3f} m/s')
+    return [scene,limit,round(100*error,2),round(distance,3),round(side,3),gap,
+            max(speed),stop,times[-1],rows[-1]['route'],speed[-1]]
+
+
 def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--left',action='store_true')
+    left=parser.parse_args().left
     os.environ.update(ROS_LOCALHOST_ONLY='1',ROS_DOMAIN_ID='95')
-    out=Path(tempfile.mkdtemp(prefix='verify-',dir=Path.home()/'rmul_dynamic_build'))
+    out=Path(tempfile.mkdtemp(prefix='left-check-' if left else 'verify-',dir=Path.home()/'rmul_dynamic_build'))
     print('本次记录',out)
     entries=[]
     failed=[]
@@ -56,9 +102,21 @@ def main():
            ('short_sight',['--clear','--sight','1.6']),
            ('first_drive_sim',['--slow','--clear','--goal','0.5','0']),
            ('bench',[]),('bench_edge',['--edge'])]
+    if left:
+        cases=[('clear',['--slow','--clear']),
+               ('cross_fast',[]),
+               ('cross_1',['--slow']),('cross_2',['--slow']),('cross_3',['--slow']),
+               ('stationary',['--slow','--scene','standing']),
+               ('pass',['--slow','--scene','pass']),
+               ('pass_fast',['--scene','pass']),
+               ('blocked',['--slow','--scene','blocked']),
+               ('release',['--slow','--scene','release']),
+               ('bench_left',['--left']),('bench_noise',['--left','--noise'])]
     for name,opts in cases:
         print(f'[{name}]')
         bench=name.startswith('bench')
+        if name.startswith(('dynamic_','slow_')) or name=='short_sight':
+            opts=[*opts,'--goal','5','0']  # Preserve the earlier regression scenes.
         trace=out/(name+'.csv')
         cmd=['test_loopback.py'] if bench else ['forward5.py','--sim','--headless','--trace',str(trace)]
         proc=subprocess.run([sys.executable,'-u',*cmd,*opts],stdout=subprocess.PIPE,
@@ -71,6 +129,9 @@ def main():
             if bench:
                 print(next(line for line in log.splitlines() if line.startswith('PASS BENCH')))
                 continue
+            if left:
+                entries.append([name,*summarize_left(trace,opts,log)])
+                continue
             goal=(5.,0.)
             if '--goal' in opts:
                 k=opts.index('--goal')
@@ -82,8 +143,13 @@ def main():
             print('FAIL',repr(exc),'\n',log[-1100:])
     with (out/'summary.csv').open('w',encoding='utf-8',newline='') as f:
         writer=csv.writer(f,lineterminator='\n')
-        writer.writerow(['case','goal_x_m','goal_y_m','error_cm','max_lateral_m','peak_speed_mps',
-                         'blocked_stop_s','elapsed_s','trajectory_count','zero_samples_before_wall'])
+        if left:
+            writer.writerow(['case','scene','limit_mps','error_cm','path_m','max_abs_forward_m',
+                             'min_center_to_box_m','peak_mps','blocked_stop_s','elapsed_s',
+                             'trajectory_count','final_mps'])
+        else:
+            writer.writerow(['case','goal_x_m','goal_y_m','error_cm','max_lateral_m','peak_speed_mps',
+                             'blocked_stop_s','elapsed_s','trajectory_count','zero_samples_before_wall'])
         writer.writerows(entries)
     if failed: raise SystemExit('未通过 '+', '.join(failed))
     print('PASS verify',len(cases),'组。汇总',out/'summary.csv')

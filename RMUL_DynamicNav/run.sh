@@ -5,8 +5,8 @@ export PYTHONDONTWRITEBYTECODE=1
 mode=${1:-observe}
 if (( $# )); then shift; fi
 case "$mode" in
-  build|check|verify|bench|link|sim|observe|drive|forward5) ;;
-  *) echo '用法  bash run.sh build | check | verify | bench | link | sim | observe | drive | forward5' >&2; exit 2 ;;
+  build|check|verify|verify-left|bench|link|sim|observe|drive|forward5) ;;
+  *) echo '用法  bash run.sh build | check | verify-left | verify | bench | link | sim | observe | drive | forward5' >&2; exit 2 ;;
 esac
 source /opt/ros/humble/setup.bash
 export AUTOAIM_DOMAIN_ID="${AUTOAIM_DOMAIN_ID:-${ROS_DOMAIN_ID:-0}}"
@@ -41,15 +41,16 @@ done
 export ROS_LOCALHOST_ONLY=1 ROS_DOMAIN_ID=94
 case "$mode" in
   bench) unset PYTHONOPTIMIZE; exec python3 -u test_loopback.py "$@" ;;
-  check|verify)
+  check|verify|verify-left)
     export ROS_DOMAIN_ID=95
     unset PYTHONOPTIMIZE
     echo '仅仿真与隔离自检。下方的使能、停机与转发均为测试。'
-    python3 -m unittest test_forward_guard test_forward_origin test_forward_start test_dynamic
+    python3 -m unittest test_forward_guard test_forward_origin test_forward_start test_dynamic test_left
     python3 test_forward5.py
     python3 test_guard.py
     python3 test_relay.py
     python3 -u test_planner.py
+    if [[ "$mode" == verify-left ]]; then exec python3 -u verify.py --left; fi
     if [[ "$mode" == verify ]]; then exec python3 -u verify.py; fi
     exec python3 -u forward5.py --sim --headless ;;
   sim|observe|drive) exec python3 -u forward5.py "--$mode" "$@" ;;

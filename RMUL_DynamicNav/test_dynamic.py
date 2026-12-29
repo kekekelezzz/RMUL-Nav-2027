@@ -44,6 +44,16 @@ class DynamicTests(unittest.TestCase):
         self.assertFalse(f.Forward.should_switch(n,None,1.7,False,False))
         self.assertFalse(f.Forward.should_switch(n,GOAL,1.9,False,False))
 
+    def test_late_rejection_does_not_clear_new_route(self):
+        n=NS(waypoint=GOAL.copy(),sent=1.,goal_stamp=200,
+             route_time=1.1,route_id='215',last_stamp={'route':215})
+        n.fresh=lambda key,msg: Trial.fresh(n,key,msg)
+        for stamp in (190,210,215):
+            msg=NS(header=NS(stamp=NS(sec=0,nanosec=stamp)),points=[])
+            f.Forward.route(n,msg)
+        self.assertEqual(n.route_id,'215')
+        self.assertEqual(n.route_time,1.1)
+
     def test_no_old_mpc(self):
         n=NS(route_id='150',cmd=np.zeros(2),cmd_t=0.,yaw=0.)
         def command(rid):

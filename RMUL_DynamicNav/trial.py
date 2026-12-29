@@ -195,6 +195,7 @@ class Trial(Node,Display):
         m.pose.position.x,m.pose.position.y=self.target
         m.pose.orientation.w=1.
         self.goal.publish(m)
+        self.goal_stamp=m.header.stamp.sec*10**9+m.header.stamp.nanosec
         self.sent=now
         return None
 
@@ -315,6 +316,7 @@ class Trial(Node,Display):
         objects.append(label)
         for i,(name,rgb) in enumerate([('A*  RAW',(1.,.48,.08,1.)),('MINCO  PLAN',(.15,.95,.47,1.)),('MPC  TRACK',(.3,.6,1.,1.))]):
             key=mark(6+i,Marker.TEXT_VIEW_FACING,2.1+i*4.2,-.43,.26,rgb)
+            key.text=name
             objects.append(key)
         self.extra_markers(objects,mark)
         self.view.publish(MarkerArray(markers=objects))

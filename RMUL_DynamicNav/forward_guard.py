@@ -4,8 +4,9 @@ import math
 
 import numpy as np
 from scipy.spatial.transform import Rotation
+from scipy.ndimage import label
 
-from forward_grid import LIO_Z_OFFSET, OBSTACLE_RADIUS
+from forward_grid import BODY_MARGIN, LIO_Z_OFFSET, OBSTACLE_RADIUS, START_SEARCH
 
 
 def validate_posts(rows, side):
@@ -44,16 +45,23 @@ class Clearance:
     corners: np.ndarray
 
 
-def clearance(grid, hits, pos, yaw, vel, side):
-    """Check occupied squares, live points and the full sweep against unknown cells."""
+def clearance(grid, hits, pos, yaw, vel, side, target=None):
+    """Check all hits and the freshly entered part of the footprint for blind spots."""
     speed = np.linalg.norm(vel)
     brake = vel*(.25+speed/1.4)
-    motion = vel/max(speed, 1e-9)*max(.12, np.linalg.norm(brake))
+    lookahead=.12
+    if target is not None:
+        gx,gy=np.floor(np.asarray(target)*10).astype(int)
+        h,w=grid.occupied.shape
+        if 0<=gx<w and 0<=gy<h and grid.relaxed[gy,gx]:
+            # Do not project through a close stop. Never truncate braking.
+            lookahead=min(lookahead,np.linalg.norm(target-pos))
+    motion = vel/max(speed, 1e-9)*max(lookahead, np.linalg.norm(brake))
     end = pos+motion
     c, s = math.cos(yaw), math.sin(yaw)
     body = np.array([[c, s], [-s, c]])
     # Allow 4 cm around the physical footprint for unobserved space.
-    half = side/2+.04
+    half = side/2+BODY_MARGIN
     corners = half*np.array([[-1,-1], [1,-1], [1,1], [-1,1]]) @ body
     result = Clearance('CLEAR', np.empty((0,2), int), end, corners)
     height, width = grid.occupied.shape
@@ -67,11 +75,25 @@ def clearance(grid, hits, pos, yaw, vel, side):
         result.reason = 'BOUNDS'
         return result
 
-    # Keep both original 9x9 vetoes and all three body/point lookaheads.
+    # Only the outer ring can be relaxed. The swept collision test below
+    # always uses the original occupied cells and raw returns.
     occupied = set()
     for x, y in centers:
+        if grid.relaxed[y,x]: continue
         rows, cols = np.nonzero(grid.occupied[y-r:y+r+1,x-r:x+r+1])
         occupied.update(zip(cols+x-r, rows+y-r))
+    if np.all(centers[0] != centers[1]):
+        # On a diagonal include every crossed centre cell, even a corner contact.
+        x0,y0 = centers.min(axis=0)
+        x1,y1 = centers.max(axis=0)
+        normal = np.array([-brake[1], brake[0]])
+        for col in range(x0,x1+1):
+            for row in range(y0,y1+1):
+                if grid.relaxed[row,col]: continue
+                offset=np.array([(col+.5)/10,(row+.5)/10])-pos
+                if abs(offset@normal)>.05*np.abs(normal).sum()+1e-10: continue
+                yy,xx=np.nonzero(grid.occupied[row-r:row+r+1,col-r:col+r+1])
+                occupied.update(zip(xx+col-r,yy+row-r))
     body_radius = side/2*(abs(c)+abs(s))
     for xy in (pos, pos+.5*motion, end):
         x0, y0 = np.floor((xy-body_radius)*10).astype(int)
@@ -90,17 +112,60 @@ def clearance(grid, hits, pos, yaw, vel, side):
     # Use the whole cell, including its corners, not just its centre.
     x0,y0 = np.floor((lower-1e-9)*10).astype(int).clip(min=0)
     x1,y1 = np.floor((upper+1e-9)*10).astype(int)
-    rows,cols = np.nonzero(grid.unknown[y0:y1+1,x0:x1+1])
+    rows,cols = np.nonzero(grid.blocked[y0:y1+1,x0:x1+1])
     cells = np.column_stack((cols+x0, rows+y0))
     if len(cells):
         axes = np.vstack((np.eye(2),body,[-motion[1],motion[0]]))
         radius = (half*np.abs(axes@body.T).sum(axis=1) +
                   .05*np.abs(axes).sum(axis=1) + .5*np.abs(axes@motion))
         gap = np.abs(((cells+.5)/10 - (pos+end)/2) @ axes.T)
-        result.cells = cells[(gap <= radius+1e-9).all(axis=1)]
-        if len(result.cells):
-            result.reason = 'UNKNOWN'
+        cells=cells[(gap <= radius+1e-9).all(axis=1)]
+        if len(cells):
+            hit=grid.occupied[cells[:,1],cells[:,0]]
+            if hit.any():
+                result.reason='HIT'
+                result.cells=cells[hit]
+                return result
+            # A missing ray under the stationary vehicle cannot, by itself,
+            # invalidate the start. Check every advancing face, including
+            # corner contacts, against cells extending past the current body.
+            local=((cells+.5)/10-pos)@body.T
+            direction=motion@body.T
+            edge=local*np.sign(direction)+.05*(abs(c)+abs(s))
+            entering=((edge>=half-1e-9)&(abs(direction)>1e-9)).any(axis=1)
+            result.cells=cells[entering]
+            if len(result.cells): result.reason='UNKNOWN'
     return result
+
+
+def nearby_start(grid, free, hits, pos, yaw, goal, side):
+    """Return an exit waypoint. Never move the odometry origin to a grid cell."""
+    sx,sy=np.floor(pos*10).astype(int)
+    gx,gy=np.floor(goal*10).astype(int)
+    allowed=free & ~grid.planning_blocked
+    h,w=allowed.shape
+    if not all(0<=x<w and 0<=y<h and allowed[y,x] for x,y in ((sx,sy),(gx,gy))):
+        return None
+    if not grid.relaxed[sy,sx]: return None
+    regions,_=label(allowed)
+    if regions[sy,sx]!=regions[gy,gx]: return None
+    rows,cols=np.nonzero((regions==regions[sy,sx]) & ~grid.inflated & ~grid.unknown)
+    rings=np.maximum(abs(cols-sx),abs(rows-sy))
+    local=(rings>0)&(rings<=START_SEARCH)
+    points=(np.column_stack([cols[local],rows[local]])+.5)/10
+    # Search the nearest ring first, favouring a short exit towards the goal.
+    cost=np.linalg.norm(points-pos,axis=1)+np.linalg.norm(points-goal,axis=1)
+    for k in np.lexsort((cost,rings[local])):
+        point=points[k]
+        distance=np.linalg.norm(point-pos)
+        if distance<.075: continue
+        direction=(point-pos)/distance
+        steps=np.linspace(pos,point,int(np.ceil(distance/.04))+1)
+        x,y=np.floor(steps*10).astype(int).T
+        if not allowed[y,x].all(): continue
+        if all(clearance(grid,hits,p,yaw,.12*direction,side).reason=='CLEAR' for p in steps):
+            return point
+    return None
 
 
 def side_waypoint(grid, free, hits, pos, yaw, target, rejected, side):
@@ -131,9 +196,13 @@ def side_waypoint(grid, free, hits, pos, yaw, target, rejected, side):
             if clearance(grid,hits,xy,yaw,.12*direction,side).reason!='CLEAR':
                 return False
         return True
+    view=None
     for direction in (lateral,-lateral):
         turn=pos+.40*direction
         back=(target-turn)/np.linalg.norm(target-turn)
-        if segment(pos,direction,.40) and segment(turn,back,.18):
-            return turn
-    return None
+        if not segment(pos,direction,.40): continue
+        if segment(turn,back,.18): return turn
+        # A blind sector may be visible only from the new viewpoint.
+        # Commit only the checked leg, then re-scan before turning.
+        if rejected.reason=='UNKNOWN' and view is None: view=turn
+    return view

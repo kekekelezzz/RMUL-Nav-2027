@@ -1,0 +1,18 @@
+Summary: 2 packages finished [1min 31s]
+Ran 34 tests in 0.491s
+OK
+PASS narrow detour through a single row of safe centres
+PASS touching blind corners block diagonal passage
+PASS new route after reopening the narrow passage
+PASS shortcut only on three distinct consecutive clear scans
+PASS no backwards acceleration in the trajectory after braking
+PASS wider arc on new returns while the old path is still valid
+PASS BENCH frames=1553 peak=120.00mm/s left2 noise=False side=1.212m center=0.611m plans=8 error=2.53cm goal=[0. 2.] measured=[-0.0229  2.0107] final=(0,0)
+PASS BENCH frames=1556 peak=120.00mm/s left2 noise=True side=1.212m center=0.615m plans=7 error=3.48cm goal=[0. 2.] measured=[-0.0315  2.0148] final=(0,0)
+PASS verify 12 组。
+blocked
+BLOCKED t=0.933s speed=0 plan=1
+RESUMED t=4.536s stopped=3.602s plan=2
+release
+BLOCKED t=0.907s speed=0 plan=1
+RESUMED t=4.552s stopped=3.644s plan=2

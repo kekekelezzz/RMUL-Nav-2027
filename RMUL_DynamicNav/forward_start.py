@@ -68,6 +68,7 @@ class StartGate:
         if code=='READY':
             if n.sim: return '仅仿真，开始模拟运动'
             note='先侧移至粉色局部目标。' if getattr(n,'side_active',False) else ''
+            if getattr(n,'exit_active',False): note='先沿短路径驶出起点膨胀区。'
             return note+('允许输入 ARM，尚未使能' if n.chassis else '观察模式，条件满足，不输出实车速度')
         if code=='COUNTDOWN':
             return f'连续稳定还需 {self.remaining:.1f} 秒'
@@ -89,10 +90,14 @@ class StartGate:
         if code=='WAIT CLEARANCE' and getattr(n,'guard_result',None):
             guard = n.guard_result
             if guard.reason!='CLEAR':
-                return {'HIT':'起点有障碍回波','UNKNOWN':'起点车身覆盖未知格',
+                return {'HIT':'起点有障碍回波','UNKNOWN':'行进方向有未知格',
                         'BOUNDS':'起点检查范围越界'}[guard.reason]+f'，阻挡格 {len(guard.cells)}'
             if n.free is not None and n.waypoint is None:
                 state=n.local.start_state(n.free,n.pos)
+                if state=='FREE' and getattr(n,'start_anchor',None) is not None:
+                    x,y=(n.pos*10).astype(int)
+                    if n.local.relaxed[y,x] and not n.departed:
+                        return '起点在膨胀区，尚未找到连通且可安全驶入的出口'
                 return {'HIT':'起点被占用','UNKNOWN':'起点尚未观测','MARGIN':'起点在障碍余量内',
                         'PLANNER_BLOCKED':'规划器未放行起点','OUTSIDE':'起点越界'}.get(state,REASONS[code])
         return REASONS.get(code,code)

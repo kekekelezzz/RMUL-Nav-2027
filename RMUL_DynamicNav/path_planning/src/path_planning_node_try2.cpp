@@ -24,6 +24,9 @@ struct ReplanState {
     bool active = false, retryAtRest = false;
     std::vector<TrajOpt::Sample> trajectory;
     size_t progress = 0;
+    int clear_frames = 0;
+    int64_t clearance_stamp = 0;
+    int64_t next_margin_check = 0;
     std::vector<unsigned char> blocked;
     std::vector<std::pair<int,int>> hits;
     int height = 0;
@@ -151,6 +154,63 @@ struct ReplanState {
             previous = samples[i].pos;
         }
         return false;
+    }
+
+    static double length(const std::vector<TrajOpt::Sample>& path, size_t first,
+                         Eigen::Vector2d position) {
+        double distance=0.;
+        for (size_t i=first; i<path.size(); ++i) {
+            distance+=(path[i].pos-position).norm();
+            position=path[i].pos;
+        }
+        return distance;
+    }
+
+    // Distance in cells to actual returns only. The hard 9x9 map stays
+    // unchanged, even when the only safe passage is narrow.
+    double margin(const std::vector<TrajOpt::Sample>& path, size_t first) const {
+        double best=std::numeric_limits<double>::infinity();
+        for (size_t i=first; i<path.size(); ++i) {
+            const auto& p=path[i].pos;
+            for (const auto& [x,y]:hits)
+                best=std::min(best,std::max(std::abs(p.x()-x-.5),std::abs(p.y()-y-.5)));
+        }
+        return best;
+    }
+
+    bool preferWider(int64_t scan_stamp) {
+        if (trajectory.empty() || hits.empty() || scan_stamp<next_margin_check) return false;
+        // A previously hidden far corner can come into view midway through
+        // the turn. Allow half a cell for quantisation plus tracking error.
+        if (margin(trajectory,progress)>=5.7) return false;
+        next_margin_check=scan_stamp+300000000;
+        return true;
+    }
+
+    // A crossing car can clear the direct route while a long arc is still
+    // feasible. Only try a shortcut after three fresh
+    // observations of a clear strip. Distances here are in 10 cm cells.
+    bool shortcutReady(const MapNode& current, const GridMap& map, int64_t scan_stamp) {
+        if (trajectory.empty() || scan_stamp<=clearance_stamp) return false;
+        if (scan_stamp-clearance_stamp>350000000) clear_frames=0;
+        clearance_stamp=scan_stamp;
+        const Eigen::Vector2d from(current.x,current.y), to(goal.x,goal.y);
+        const double direct=(to-from).norm();
+        if (direct<6. || length(trajectory,progress,from)<direct+5.) {
+            clear_frames=0;
+            return false;
+        }
+        // Rejoining is optional. Require free space on both sides as well
+        // as on the centreline. Never promote an unobserved shortcut.
+        for (int dx=-3; dx<=3; ++dx) for (int dy=-3; dy<=3; ++dy) {
+            const Eigen::Vector2d shift(dx,dy);
+            if (intersects(from+shift,to+shift,nullptr,&map)) {
+                clear_frames=0;
+                return false;
+            }
+        }
+        if (clear_frames>=3) return false;
+        return ++clear_frames==3;
     }
 
     bool needsPlan(const MapNode& current) {
@@ -334,7 +394,11 @@ void PathPlanningNode::odometryCallback(const nav_msgs::msg::Odometry::SharedPtr
     double t=rclcpp::Time(msg->header.stamp).seconds();
     double dt=t-replan.stamp;
     if(!vel.allFinite() || dt<=0) return;
-    if(dt>.25) replan.acceleration.setZero();
+    // After a stop, the finite difference of the last braking step points
+    // backwards. Feeding that impulse into MINCO can make the next arc
+    // reverse toward the obstacle. Keep measured velocity, and discard
+    // the stale derivative only at rest (under 5 mm/s) or after a gap.
+    if(dt>.25 || vel.norm()<.005*resolution) replan.acceleration.setZero();
     else if(dt>=.015) {
         replan.acceleration=.65*replan.acceleration+.35*(vel-replan.velocity)/dt;
         if(replan.acceleration.norm()>7.) replan.acceleration.normalize(), replan.acceleration*=7.;
@@ -348,8 +412,8 @@ void PathPlanningNode::pointcloudCallback(const sensor_msgs::msg::PointCloud2::S
     static auto last_update_time = this->now();
     auto current_time = this->now();
 
-    // 如果距离上次更新不足0.10秒，则跳过这次更新
-    if ((current_time - last_update_time).seconds() < 0.10) {
+    // Leave timing margin for the 10 Hz source so a 99 ms frame is not lost.
+    if ((current_time - last_update_time).seconds() < 0.06) {
         return;
     }
 
@@ -404,9 +468,15 @@ void PathPlanningNode::pointcloudCallback(const sensor_msgs::msg::PointCloud2::S
         data[i] = replan.blocked[i] == 2 ? 1 :
                   replan.base[i] ? replan.base[i] : replan.blocked[i] ? 2 : 0;
 
+    const auto scan_stamp=rclcpp::Time(msg->header.stamp).nanoseconds();
     if (replan.active && replan.needsPlan(current_position_)) {
+        replan.clear_frames=0;
         RCLCPP_INFO(this->get_logger(), "Replanning from current position after map update");
         planPath(current_position_, replan.goal);
+    } else if (replan.active && replan.shortcutReady(current_position_,*grid_map_,scan_stamp)) {
+        planPath(current_position_,replan.goal,Reason::Shortcut);
+    } else if (replan.active && replan.preferWider(scan_stamp)) {
+        planPath(current_position_,replan.goal,Reason::Wider);
     }
 }
 
@@ -424,6 +494,8 @@ void PathPlanningNode::goalCallback(const geometry_msgs::msg::PoseStamped::Share
     RCLCPP_DEBUG(this->get_logger(), "Current start (grid): (%f, %f)", current_position_.x, current_position_.y);
 
     replan.goal = goal;
+    replan.clear_frames=0;
+    replan.next_margin_check=0;
     replan.active = goal.x >= 0 && goal.y >= 0 && goal.x < map_size_x_ && goal.y < map_size_y_;
     replan.trajectory.clear();
     replan.progress = 0;
@@ -432,7 +504,7 @@ void PathPlanningNode::goalCallback(const geometry_msgs::msg::PoseStamped::Share
 }
 
 // 规划路径，主要
-void PathPlanningNode::planPath(const MapNode& start, const MapNode& goal) {
+void PathPlanningNode::planPath(const MapNode& start, const MapNode& goal, Reason reason) {
     // 诊断信息：打印起点/终点栅格坐标及对应是否为障碍或越界
     auto index = [](double value, int count) {
         return value >= 0 && value < count ? static_cast<int>(value) : -1;
@@ -509,7 +581,8 @@ void PathPlanningNode::planPath(const MapNode& start, const MapNode& goal) {
         // Try a wider detour first only when the direct segment is blocked.
         // The callback is single-threaded. Restore the exact binary grid even
         // on failure, before publishing or falling back to the normal search.
-        if (!replan.hits.empty() && replan.intersects(origin,Vec(goal.x,goal.y),nullptr,grid_map_.get())) {
+        if (!replan.hits.empty() && (reason==Reason::Wider ||
+                replan.intersects(origin,Vec(goal.x,goal.y),nullptr,grid_map_.get()))) {
             struct Restore {
                 GridMap& map;
                 std::vector<std::tuple<int,int,int>> saved;
@@ -591,6 +664,25 @@ void PathPlanningNode::planPath(const MapNode& start, const MapNode& goal) {
                 }
             }
         }
+    }
+    if (reason==Reason::Wider) {
+        // The old path is valid. Only switch for a measured improvement,
+        // without forcing a trip around a distant wall.
+        if (traj.empty() ||
+            replan.margin(traj,0)<replan.margin(replan.trajectory,replan.progress)+.3 ||
+            replan.length(traj,0,origin)>replan.length(replan.trajectory,replan.progress,origin)+15.)
+            return;
+        RCLCPP_INFO(get_logger(),"Accepted wider route after new obstacle returns");
+    } else if (reason==Reason::Shortcut) {
+        // needsPlan() already checked the current route on this same map.
+        // Never discard that valid route just because a shortcut failed.
+        if (traj.empty() || replan.length(traj,0,origin)+3. >=
+                            replan.length(replan.trajectory,replan.progress,origin)) {
+            // A different velocity a few frames later may allow a smooth turn.
+            replan.clear_frames=0;
+            return;
+        }
+        RCLCPP_INFO(get_logger(),"Accepted shorter route after three clear scans");
     }
     replan.markers.markers.clear();
     replan.mark(0,raw,resolution);

@@ -9,7 +9,8 @@ class Display:
             return
         self.last_grid = grid.data
         layers = {}
-        for value, color in [(0, (.86, .90, .92)), (50, (.47, .56, .62)), (100, (.09, .15, .21))]:
+        for value, color in [(0, (.86, .90, .92)), (20, (.65, .78, .84)),
+                             (50, (.47, .56, .62)), (100, (.09, .15, .21))]:
             m = Marker()
             m.header = grid.header
             m.ns, m.id, m.type = 'rmul', value, Marker.TRIANGLE_LIST

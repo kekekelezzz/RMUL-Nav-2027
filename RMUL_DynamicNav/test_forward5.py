@@ -47,13 +47,13 @@ print('PASS reachable endpoint, unknown region, disconnected goal and stalled fr
 empty=np.zeros_like(g.blocked)
 one=empty.copy()
 one[40,45]=True
-blind=planning_mask(empty,one)
-solid=planning_mask(one,empty)
-assert blind[36:45,41:50].sum()==1 and blind[40,45]
+blind=planning_mask(empty)
+solid=planning_mask(one)
+assert not blind[4:-4,4:-4].any()
 assert solid[30:51,35:56].sum()==81 and solid[36:45,41:50].all()
 assert not solid[40,50] and not blind[40,46]
 assert blind[:4].all() and blind[:,:4].all()
-print('PASS isolated interior cell: unknown 1, obstacle 81, edge margin retained')
+print('PASS unobserved base map: zero interior exclusions, one hit: 81, edge retained')
 
 # A single hit must block exactly the same centres for planning and stopping.
 # Check every map edge too, including the first valid and last valid centres.
@@ -65,19 +65,19 @@ assert stop_window_blocked(one,(4.15,3.65))      # corner of the same window
 assert stop_window_blocked(empty,(-.05,4.05))
 print('PASS 9x9 planning and stopping windows agree on all 8000 centres')
 
-# A blind stripe beside the start must not cut a visible path. Moving the
-# same stripe across the path must still prevent a goal on the far side.
+# Missing returns do not cut the search. A real stripe still does.
 stripe=empty.copy()
 stripe[37,:]=True
 all_free=~empty
-assert next_target(all_free,planning_mask(empty,stripe),origin,goal) is not None
-assert next_target(all_free,planning_mask(stripe,empty),origin,goal) is None
+assert next_target(all_free,planning_mask(empty),origin,goal) is not None
+assert next_target(all_free,planning_mask(stripe),origin,goal) is None
 wall=empty.copy()
 wall[:,42]=True
-mid=next_target(all_free,planning_mask(empty,wall),origin,goal)
+assert np.allclose(next_target(all_free,planning_mask(empty),origin,goal),goal)
+mid=next_target(all_free,planning_mask(wall),origin,goal)
 assert mid is not None and mid[0]<4.2
-assert next_target(all_free,planning_mask(empty,wall),mid,goal) is None
-print('PASS no blind halo, obstacle margin retained, no crossing unknown stripe')
+assert next_target(all_free,planning_mask(wall),mid,goal) is None
+print('PASS optimistic search, obstacle margin retained, no crossing a wall')
 
 # Missing rays next to a real scan, using the actual grid update pipeline.
 g=LocalGrid()
@@ -85,15 +85,15 @@ partial=floor[abs(unit[:,1])>.2]
 for t in (1.,1.1):
     g.update(partial,origin,t)
 assert g.unknown[40,45] and g.blocked[40,45]
-assert np.array_equal(g.planning_blocked[4:-4,4:-4],g.unknown[4:-4,4:-4])
+assert not g.planning_blocked[4:-4,4:-4].any()
 assert not g.blocked[40,25] and g.start_state(all_free,origin)=='FREE'
 assert g.start_state(empty,origin)=='PLANNER_BLOCKED'
-assert g.start_state(all_free,[4.55,4.05])=='UNKNOWN'
+assert g.start_state(all_free,[4.55,4.05])=='FREE'
 g.update(np.vstack([partial,[2.55,5.05,.32]]),origin,1.2)
 assert g.start_state(all_free,[2.55,5.05])=='HIT'
 assert g.start_state(all_free,[2.55,4.85])=='MARGIN'
 view=g.display_grid(all_free)
-assert view[50,25]==100 and view[40,45]==100 and view[48,25]==50
-assert np.array_equal(view==0,~g.planning_blocked)
+assert view[50,25]==100 and view[40,45]==20 and view[48,25]==50
+assert np.array_equal(view<50,~g.planning_blocked)
 assert not (g.display_grid(empty)==0).any()
 print('PASS scan shadows, raw guard mask, start diagnostics and RViz colours')

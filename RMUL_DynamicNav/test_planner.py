@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import numpy as np
 import rclpy
 from geometry_msgs.msg import PoseStamped
-from nav_msgs.msg import OccupancyGrid
+from nav_msgs.msg import OccupancyGrid, Odometry
 from sensor_msgs.msg import PointCloud2
 from sensor_msgs_py.point_cloud2 import create_cloud_xyz32
 from std_msgs.msg import Header
@@ -24,6 +24,7 @@ def run():
     rclpy.init(args=[])
     n=rclpy.create_node('dynamic_grid_test')
     goal=n.create_publisher(PoseStamped,'/trial/goal_pose',1)
+    odom=n.create_publisher(Odometry,'/Odometry',1)
     blocks=n.create_publisher(PointCloud2,'/forward5/obstacles',1)
     paths=[]
     grids=[]
@@ -46,17 +47,33 @@ def run():
     solid=np.zeros((H,W),bool)
     solid[[30,50],:]=True
     solid[40,48]=True
-    unknown=np.zeros_like(solid)
-    def update():
-        mask=planning_mask(solid,unknown)
+    closed=np.zeros_like(solid)
+    def message():
+        mask=planning_mask(solid) | closed
         y,x=np.nonzero(mask)
         points=np.column_stack(((x+.5)/10-HOME[0],(y+.5)/10-HOME[1],
                                 np.where(solid[y,x],.55,.35)))
         m=create_cloud_xyz32(Header(frame_id='odom',stamp=n.get_clock().now().to_msg()),points)
+        return mask,m
+
+    def update():
+        mask,m=message()
         def matched():
             return grids and np.array_equal(np.asarray(grids[-1].data).reshape(H,W)!=0,mask)
         wait(matched,lambda:blocks.publish(m))
         return mask
+
+    def pulse(m):
+        blocks.publish(m)
+        until=clock()+.13
+        while clock()<until:
+            rclpy.spin_once(n,timeout_sec=.02)
+
+    def length(msg):
+        xy=np.array([(p.transforms[0].translation.x,p.transforms[0].translation.y)
+                     for p in msg.points])
+        assert len(xy)>1
+        return np.linalg.norm(np.diff(xy,axis=0),axis=1).sum()
 
     def verify_leg(mask):
         wait(lambda:paths and paths[-1].points)
@@ -81,15 +98,71 @@ def run():
         # These two half-walls touch at a corner. A diagonal shortcut would
         # be invalid, although both opposite cell centres are free.
         paths.clear()
-        unknown[:41,59]=True
-        unknown[41:,60]=True
+        closed[:41,59]=True
+        closed[41:,60]=True
         update()
         wait(lambda:paths and not paths[-1].points)
-        print('PASS touching blind corners block diagonal passage')
+        print('PASS touching closed corners block diagonal passage')
         paths.clear()
-        unknown[:]=False
+        closed[:]=False
         verify_leg(update())
         print('PASS new route after reopening the narrow passage')
+        # Keep the robot motionless. First force a detour over 50 cm longer
+        # than the straight line. One clear scan repeated three times, or
+        # a new obstacle interrupting the streak, cannot cut the corner.
+        paths.clear()
+        solid[:]=False
+        solid[29:52,48]=True
+        update()
+        wait(lambda:paths and paths[-1].points)
+        direct=np.linalg.norm(GOAL-HOME)
+        assert length(paths[-1])>direct+.5
+        paths.clear()
+        solid[:]=False
+        _,single=message()
+        for i in range(3):
+            pulse(single)
+        assert not paths
+        solid[29:52,48]=True
+        pulse(message()[1])
+        solid[:]=False
+        for i in range(2):
+            pulse(message()[1])
+            assert not paths
+        pulse(message()[1])
+        wait(lambda:paths)
+        assert len(paths)==1 and length(paths[-1])<direct+.05
+        print('PASS shortcut only on three distinct consecutive clear scans')
+        # Braking to rest must not leave a lateral acceleration at the
+        # beginning of the next straight trajectory.
+        wait(lambda:odom.get_subscription_count()>0)
+        paths.clear()
+        for i,speed in enumerate((.35,0.)):
+            pose=Odometry()
+            pose.header.stamp.sec=100
+            pose.header.stamp.nanosec=i*100000000
+            pose.pose.pose.orientation.w=1.
+            pose.twist.twist.linear.y=speed
+            odom.publish(pose)
+            rclpy.spin_once(n,timeout_sec=.04)
+        m.header.stamp=n.get_clock().now().to_msg()
+        goal.publish(m)
+        wait(lambda:paths)
+        assert paths[-1].points
+        assert max(abs(p.transforms[0].translation.y-HOME[1]) for p in paths[-1].points)<.001
+        print('PASS no backwards acceleration in the trajectory after braking')
+        # A newly visible corner is 50 cm off the current line, just
+        # outside the hard mask. A wider arc is available on the other side.
+        paths.clear()
+        solid[45,48]=True
+        mask=update()
+        assert not mask[40,48]
+        wait(lambda:paths,lambda:blocks.publish(message()[1]))
+        assert all(path.points for path in paths)
+        xy=np.array([(p.transforms[0].translation.x,p.transforms[0].translation.y)
+                     for p in paths[-1].points])
+        assert np.abs(xy-[4.85,4.55]).max(axis=1).min()>.53
+        print('PASS wider arc on new returns while the old path is still valid')
     finally:
         for p in jobs:
             if p.poll() is None: os.killpg(p.pid,signal.SIGINT)

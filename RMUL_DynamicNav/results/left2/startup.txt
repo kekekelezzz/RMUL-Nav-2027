@@ -1,0 +1,103 @@
+无图左移 2 米 | 启动测试记录
+
+Ubuntu 22.04 / ROS 2 Humble。仅软件验证，无实体电机、真实串口或自瞄进程。
+目标只取车启动时的相对左侧 2 米。没有加载 PCD 或比赛点位。
+联测用 10 Hz 合成里程计与点云，模拟接收端根据收到的速度积分。故障阶段主动尝试提前使能，非零速度会使测试失败。
+联测中延长的仅是外部测试进程等待故障场景结束的超时。原点锁定、净空、启动倒计时和断流检查没有放宽。
+
+原点与启动阈值 | 只测定位及启动判断
+固定偏移为前方 0.019 m、左方 0.094 m，初始航向 0.22 rad。100 次模拟以不同初始朝向、95–105 ms 间隔、各轴 ±4 mm 和航向 ±0.2° 抖动测试。
+fixed_before_lock offset_cm=0.00 yaw_deg=0.00 READY
+moved_by_6.9cm offset_cm=6.90 yaw_deg=0.00 READY
+moved_by_7.1cm offset_cm=7.10 yaw_deg=0.00 CHECK START
+same_offset_after_lock offset_cm=9.59 yaw_deg=0.00 CHECK START
+rotated_5.0deg offset_cm=0.00 yaw_deg=5.00 READY
+rotated_5.3deg offset_cm=0.00 yaw_deg=5.30 CHECK START
+PASS origin and gate 100 lock time 2.001..2.103 s worst origin estimation error 1.61 mm
+PASS never locked while moving
+PASS never locked while rotation
+PASS never locked while stale
+PASS never locked while burst
+
+从第一帧开始就有缺测扇区
+提前使能被拒绝次数 16
+STATE 0.41 no_cloud WAIT ORIGIN  等待雷达数据
+STATE 0.843 drift WAIT ORIGIN  静止采样还需 2.0 秒，已采 1 帧，至少 16 帧
+STATE 3.445 settle WAIT ORIGIN  位置跨度 4.38/2 cm，航向跨度 2.17/1 度
+STATE 5.443 settle WAIT SCAN  等待有效点云并预热 0.6 秒
+LOCK 5.502 local error 0.0007224493224248517
+STATE 5.544 near_hit WAIT SCAN  等待有效点云并预热 0.6 秒
+STATE 6.045 near_hit WAIT CLEARANCE HIT 起点有障碍回波，阻挡格 1
+STATE 7.144 shadow WAIT CLEARANCE HIT 起点有障碍回波，阻挡格 1
+STATE 7.544 shadow WAIT CLEARANCE UNKNOWN 起点车身覆盖未知格，阻挡格 4
+STATE 9.643 moved CHECK START  位置偏差 9.66/7 cm，航向偏差 0.03/5.16 度
+LOCAL 1 relative [0. 2.] remaining 2.0
+STATE 10.744 lost_cloud STOP / WAIT PATH CLEAR 没有可跟踪的轨迹，等待规划器
+STATE 10.796 lost_cloud COUNTDOWN CLEAR 连续稳定还需 2.0 秒
+STATE 10.993 lost_cloud WAIT SENSOR  点云 389/350 ms 滤波 389/350 ms
+STATE 12.044 first_clear COUNTDOWN CLEAR 连续稳定还需 2.0 秒
+STATE 13.344 interrupt COUNTDOWN CLEAR 连续稳定还需 0.8 秒
+STATE 13.593 interrupt WAIT SENSOR  点云 389/350 ms 滤波 390/350 ms
+STATE 14.243 ready COUNTDOWN CLEAR 连续稳定还需 2.0 秒
+STATE 16.244 ready READY CLEAR 允许输入 ARM，尚未使能
+READY at 16.244 after hold 2.001 zero frames 575
+LOCAL 2 relative [-0.9  1.3] remaining 1.95
+LOCAL 3 relative [0. 2.] remaining 2.13
+停止输出，回车退出或状态变化 ARRIVED
+CASE no_cloud WAIT ORIGIN  True
+CASE drift WAIT ORIGIN  True
+CASE near_hit WAIT CLEARANCE HIT True
+CASE shadow WAIT CLEARANCE UNKNOWN True
+CASE moved CHECK START  True
+CASE lost_cloud WAIT SENSOR  True
+CASE first_clear COUNTDOWN  True
+CASE interrupt WAIT SENSOR  True
+CASE ready COUNTDOWN  True
+CASE ready READY  True
+PASS BENCH frames=2010 peak=119.94mm/s left2 noise=False side=1.211m center=0.610m plans=7 error=2.33cm goal=[0. 2.] measured=[-0.0212  2.0097] final=(0,0)
+PASS staged startup + moving obstacle
+
+先观测到空地，随后发生局部缺测
+提前使能被拒绝次数 19
+STATE 0.442 no_cloud WAIT ORIGIN  等待雷达数据
+STATE 0.844 drift WAIT ORIGIN  静止采样还需 2.0 秒，已采 1 帧，至少 16 帧
+STATE 3.444 settle WAIT ORIGIN  位置跨度 4.38/2 cm，航向跨度 2.17/1 度
+STATE 5.344 settle WAIT SCAN  等待有效点云并预热 0.6 秒
+LOCK 5.401 local error 0.0007506731317488003
+STATE 5.447 near_hit WAIT SCAN  等待有效点云并预热 0.6 秒
+STATE 5.946 near_hit WAIT CLEARANCE HIT 起点有障碍回波，阻挡格 1
+STATE 7.044 shadow WAIT CLEARANCE HIT 起点有障碍回波，阻挡格 1
+STATE 7.444 shadow WAIT CLEARANCE CLEAR 规划器未放行起点
+LOCAL 1 relative [0. 2.] remaining 2.0
+STATE 7.698 shadow STOP / WAIT PATH CLEAR 没有可跟踪的轨迹，等待规划器
+STATE 7.744 shadow ZERO CMD CLEAR MPC 指令为零或限速后不足 1 mm/s
+STATE 7.849 shadow COUNTDOWN CLEAR 连续稳定还需 2.0 秒
+STATE 9.044 shadow WALL UNKNOWN 车身扫过未知区域
+STATE 9.543 moved CHECK START  位置偏差 9.66/7 cm，航向偏差 0.04/5.16 度
+STATE 10.544 lost_cloud COUNTDOWN CLEAR 连续稳定还需 2.0 秒
+STATE 10.795 lost_cloud WAIT SENSOR  点云 392/350 ms 滤波 393/350 ms
+STATE 11.845 first_clear COUNTDOWN CLEAR 连续稳定还需 2.0 秒
+STATE 13.244 interrupt COUNTDOWN CLEAR 连续稳定还需 0.7 秒
+STATE 13.494 interrupt WAIT SENSOR  点云 390/350 ms 滤波 390/350 ms
+STATE 14.044 ready COUNTDOWN CLEAR 连续稳定还需 2.0 秒
+STATE 16.048 ready READY CLEAR 允许输入 ARM，尚未使能
+READY at 16.048 after hold 2.004 zero frames 571
+LOCAL 2 relative [-1.   1.5] remaining 1.93
+LOCAL 3 relative [0. 2.] remaining 2.14
+停止输出，回车退出或状态变化 ARRIVED
+CASE no_cloud WAIT ORIGIN  True
+CASE drift WAIT ORIGIN  True
+CASE near_hit WAIT CLEARANCE HIT True
+CASE shadow WALL UNKNOWN True
+CASE moved CHECK START  True
+CASE lost_cloud WAIT SENSOR  True
+CASE first_clear COUNTDOWN  True
+CASE interrupt WAIT SENSOR  True
+CASE ready COUNTDOWN  True
+CASE ready READY  True
+PASS BENCH frames=1991 peak=119.94mm/s left2 noise=False side=1.211m center=0.610m plans=7 error=2.33cm goal=[0. 2.] measured=[-0.0212  2.0098] final=(0,0)
+PASS staged startup + moving obstacle
+
+测试口径
+初次将两种缺测都预期为 WAIT CLEARANCE，日志显示已有路径时会进入 WALL。随后按是否已有轨迹分别验收，两种情况都要求未通过检查时保持零速。
+模拟测量值不能代替实机定位精度、制动距离或实际车身遮挡测试。

@@ -1,4 +1,4 @@
-"""Fixed offset in the startup frame, five metres forward by default."""
+"""Live-scan navigation in the startup frame. Default goal is 2 m to the left."""
 import argparse
 import csv
 from copy import deepcopy
@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 from forward_grid import (BINS, H, W, LIO_Z_OFFSET, LocalGrid, filter_dense,
-                          next_target, unit)
+                          next_target, scan_target, unit)
 from visualization_msgs.msg import Marker
 from geometry_msgs.msg import Point, TransformStamped
 from nav_msgs.msg import Odometry
@@ -27,7 +27,8 @@ from trial import xyz
 from aim_relay import AimRelay
 from forward_origin import StartupOrigin
 from forward_start import StartGate, MAX_OFFSET, MAX_YAW, HOLD, age_ms
-from forward_guard import clearance, side_waypoint, split_posts, validate_posts
+from forward_guard import clearance, nearby_start, side_waypoint, split_posts, validate_posts
+import left_scene
 
 LIDAR_HEIGHT=.34
 LOCAL_ODOM='/forward5/odometry'
@@ -38,6 +39,7 @@ class Forward(Trial):
     def __init__(self,args):
         self.args=args
         self.speed_limit=.48 if args.sim and not args.slow else .12
+        self.left_run=left_scene.LeftRun(args.scene) if args.sim and getattr(args,'scene',None) else None
         HOME[:]=[2.55,4.05]
         GOAL[:]=HOME+args.goal
         super().__init__('sim' if args.sim else 'forward5',height=args.height,
@@ -82,6 +84,9 @@ class Forward(Trial):
         self.retry_since=0.
         self.retry_scan=0.
         self.side_active=False
+        self.exit_active=False
+        self.start_anchor=None
+        self.departed=False
         self.deferred_target=None
         self.side_retry_at=float('inf')
         self.refusal=None
@@ -144,6 +149,12 @@ class Forward(Trial):
         if now-self.odom_t>.30 or now-self.last_pub<.06: return
         points=xyz(m)
         if not len(points): return
+        if self.left_run:
+            # Filter beams in sensor coordinates. Register each scan using
+            # its own capture position, even when the callback is delayed.
+            origin=self.left_run.origins.pop(self.last_stamp['cloud'],None)
+            if origin is None: return
+            points[:,:2]+=origin
         if not self.sim:
             if self.odom_pose is None or self.last_stamp['cloud']*1e-9<self.origin.stamp: return
             points[:,:2]=self.origin.local_xy(points[:,:2])
@@ -171,12 +182,18 @@ class Forward(Trial):
             self.visible_hits=self.local.update(points,self.pos,now,occluders=posts)
             self.dynamic=self.guard_grid.update(raw,self.pos,now,occluders=posts)
             self.local.include_guard(self.guard_grid)
-        self.static=self.local.blocked
+        # Anchor the departure window once. It cannot travel with the robot
+        # and shrink inflation around each new obstacle along the route.
+        if self.start_anchor is None: self.start_anchor=self.pos.copy()
+        if norm(self.pos-self.start_anchor)>.55: self.departed=True
+        self.local.prepare_plan(None if self.departed else self.start_anchor,
+                                GOAL,BODY_SIDE_M,self.yaw,self.pos)
+        self.static=self.local.occupied
         if not self.start_scan: self.start_scan=now
         # Send a single complete mask. The planner must not inflate it again.
         y,x=np.nonzero(self.local.planning_blocked)
-        # z is a class tag for this private 2-D mask only. Unknown cells
-        # and hard margins stay closed but never seed a soft detour.
+        # z is a class tag for this private 2-D mask only. Only real hits
+        # seed a soft detour. The reusable base grid remains untouched.
         tag=np.where(self.local.occupied[y,x],.55,.35)
         data=np.column_stack([(x+.5)/10-HOME[0],(y+.5)/10-HOME[1],tag])
         header=Header(frame_id=self.odom_frame,stamp=m.header.stamp)
@@ -184,7 +201,7 @@ class Forward(Trial):
         self.scan_t=self.last_pub=now
 
     def check_live(self,vel):
-        result=clearance(self.local,self.dynamic,self.pos,self.yaw,vel,BODY_SIDE_M)
+        result=clearance(self.local,self.dynamic,self.pos,self.yaw,vel,BODY_SIDE_M,self.target)
         self.guard_result=result
         if result.reason=='CLEAR': return vel,'TRACK'
         return np.zeros(2),{'HIT':'OBSTACLE','UNKNOWN':'WALL','BOUNDS':'BOUNDS'}[result.reason]
@@ -212,7 +229,7 @@ class Forward(Trial):
         if self.waypoint is None or norm(self.target-GOAL)<.01: dot.action=Marker.DELETE
         objects.append(dot)
         txt=mark(13,Marker.TEXT_VIEW_FACING,5.,8.32,.22,(1.,.63,.9,1.))
-        stage='SIDE STEP' if self.side_active else 'LOCAL'
+        stage='EXIT' if self.exit_active else 'SIDE STEP' if self.side_active else 'LOCAL'
         txt.text=f'{stage} {self.stages}    REMAIN {norm(self.pos-GOAL):.2f} m'
         objects.append(txt)
         if self.start_gate is not None:
@@ -252,6 +269,7 @@ class Forward(Trial):
             if state=='STOP / WAIT PATH': hint='NO ROUTE   0 mm/s'
             elif state in ('WALL','OBSTACLE','BOUNDS') and self.guard_result is not None:
                 hint=blocked_hint(self.guard_result)
+            elif self.exit_active and state=='TRACK': hint='EXIT START'
             elif self.side_active and state=='TRACK': hint='SIDE STEP'
             color=green if state in ('TRACK','ARRIVED') else amber
         else:
@@ -332,7 +350,9 @@ class Forward(Trial):
             objects.append(item)
 
     def route(self,msg):
-        if self.waypoint is None: return
+        if self.waypoint is None or not self.sent: return
+        stamp=msg.header.stamp.sec*10**9+msg.header.stamp.nanosec
+        if stamp<getattr(self,'goal_stamp',0) or not self.fresh('route',msg): return
         if msg.points:
             end=msg.points[-1].transforms[0].translation
             if norm(self.target-[end.x,end.y])>.025: return
@@ -354,9 +374,10 @@ class Forward(Trial):
             self.refusal=None
         return vel,status
 
-    def change_target(self,candidate,side=False):
+    def change_target(self,candidate,side=False,exit_start=False):
         self.waypoint=candidate
         self.side_active=side
+        self.exit_active=exit_start
         self.retry_target=self.refusal=None
         self.sent=self.cmd_t=0.
         self.path=np.empty((0,2))
@@ -365,6 +386,9 @@ class Forward(Trial):
         self.cmd[:]=0.
         if candidate is None: return
         self.stages+=1
+        if exit_start:
+            print('EXIT 起点在膨胀区，先驶向附近空闲格，实际起点不变。出口偏移(m)',
+                  (candidate-self.pos).round(3))
         if side:
             print('直行时车身边缘受阻，尝试先侧移。局部目标相对当前地图坐标增量(m)',
                   (candidate-self.pos).round(3))
@@ -372,6 +396,7 @@ class Forward(Trial):
               'remaining',round(norm(self.pos-GOAL),2))
 
     def try_side_route(self,status,now):
+        if self.exit_active: return False
         # Never act on a single noisy frame. Require the same refusal on a
         # fresh scan, a valid current footprint and a reachable original goal.
         if self.refusal is None or self.refusal[0]!=status:
@@ -406,6 +431,19 @@ class Forward(Trial):
         if self.done: return zero,'ARRIVED'
         if now-self.map_t>.65 or now-min(self.odom_t,self.clean_t)>.35:
             return zero,'WAIT SENSOR'
+        if self.exit_active:
+            check=self.check_live(zero)
+            if self.guard_result.reason!='CLEAR': return check
+            sx,sy=np.floor(self.pos*10).astype(int)
+            if norm(self.pos-self.target)<(.045 if self.local.inflated[sy,sx] else .06):
+                # An exit is never the destination, even if the new scan
+                # has put this waypoint back inside a margin.
+                self.departed=not self.local.inflated[sy,sx]
+                self.change_target(None)
+                self.last_pick=0.
+            elif (self.sent and not len(self.path) and now-self.sent>.65):
+                self.change_target(None)
+                self.last_pick=0.
         if self.side_active and (norm(self.pos-self.target)<.06 or
                 (self.sent and not len(self.path) and now-self.sent>.65)):
             self.change_target(None)
@@ -415,16 +453,23 @@ class Forward(Trial):
         pending=bool(self.sent) and not len(self.path) and now-self.sent>.45
         if self.free is None: return zero,'WAIT SCAN'
         if self.waypoint is None:
-            # Do not advertise a reachable local target while the start
-            # footprint itself is unconfirmed, even if the centre is free.
+            # Keep real obstacles, body clearance and map boundaries hard.
             self.check_live(zero)
             if self.guard_result.reason!='CLEAR': return zero,'WAIT CLEARANCE'
-        # Look for the final destination as soon as it becomes reachable.
-        # A temporary obstruction of an already acquired final goal is handled
-        # by replanning to that same goal, not by creeping up to the barrier.
-        if not self.side_active and now-self.last_pick>=.22 and (self.waypoint is None or not final):
+            sx,sy=np.floor(self.pos*10).astype(int)
+            if not self.departed and self.local.relaxed[sy,sx]:
+                exit_point=nearby_start(self.local,self.free,self.dynamic,
+                                        self.pos,self.yaw,GOAL,BODY_SIDE_M)
+                if exit_point is None: return zero,'WAIT CLEARANCE'
+                self.change_target(exit_point,exit_start=True)
+                return super().velocity(now)
+        # A slow car can lose sight of a previously reachable goal before
+        # it clears a moving obstacle. A rejected trajectory then needs an
+        # observed flank; never reuse velocity from the invalidated plan.
+        hidden=final and pending and self.route_time>=self.sent
+        if not (self.side_active or self.exit_active) and now-self.last_pick>=.22 and (self.waypoint is None or not final or hidden):
             self.last_pick=now
-            candidate=next_target(self.free,self.local.planning_blocked,self.pos,GOAL)
+            candidate=scan_target(self.free,self.local,self.pos,GOAL,rejected=hidden)
             if self.should_switch(candidate,now,near,pending):
                 # Finish this already valid cycle before issuing a voluntary
                 # goal change. The next cycle requires the new trajectory ID.
@@ -441,10 +486,11 @@ class Forward(Trial):
                 state=self.local.start_state(self.free,self.pos)
                 print('CLEARANCE start='+state,
                       'unknown',self.local.unknown.sum(),'hits',self.local.occupied.sum(),
-                      'margin',(self.local.planning_blocked & ~self.local.blocked).sum(),
+                      'margin',(self.local.planning_blocked & ~self.local.occupied).sum(),
+                      'relaxed',self.local.relaxed.sum(),
                       'allowed',(self.free & ~self.local.planning_blocked).sum())
             return zero,'WAIT CLEARANCE'
-        if norm(self.target-GOAL)>.01 and norm(self.pos-self.target)<.06:
+        if not self.exit_active and norm(self.target-GOAL)>.01 and norm(self.pos-self.target)<.06:
             return zero,'WAIT CLEARANCE'
         # A volatile goal or the first trajectory can be missed while the ROS
         # graph is forming. Resend only an unacknowledged goal. An empty path
@@ -486,6 +532,10 @@ class Forward(Trial):
         # Synthetic floor rays and dense moving returns pass through Point-LIO's filter.
         elapsed=self.scene_time(clock())
         origin=self.pos-HOME
+        if self.left_run:
+            # Other cars keep real-time speed even with the slow drive limit.
+            t=clock()-self.begin if self.sim_started else 0.
+            return self.send_scan(left_scene.scan(self.left_run.scene,origin,t,self.args.sight),origin)
         floor=np.column_stack([origin+unit*self.args.sight,np.zeros(BINS)])
         parts=[floor]
         if not self.args.clear and 1.<elapsed<5.8:
@@ -496,8 +546,16 @@ class Forward(Trial):
             parts.append(np.array([[4.,y,.4] for y in np.arange(-4.,4.1,.05)]))
         pts=np.vstack(parts)
         pts=pts[norm(pts[:,:2]-origin,axis=1)<=self.args.sight+1e-6]
+        self.send_scan(pts)
+
+    def send_scan(self,pts,origin=None):
         m=CustomMsg()
         m.header=Header(frame_id='odom',stamp=self.stamp())
+        if origin is not None:
+            stamp=m.header.stamp.sec*10**9+m.header.stamp.nanosec
+            cache=self.left_run.origins
+            cache[stamp]=origin
+            if len(cache)>32: del cache[next(iter(cache))]
         m.timebase=self.get_clock().now().nanoseconds
         m.points=[CustomPoint(x=float(x),y=float(y),z=float(z),offset_time=i*4000)
                   for i,(x,y,z) in enumerate(pts)]
@@ -511,6 +569,10 @@ class Forward(Trial):
             self.change_target(target)
             self.request_goal(clock())
         if not self.sim: return
+        if self.left_run:
+            if self.sim_started and not self.finished_test:
+                self.left_run.record(self,HOME,clock()-self.begin)
+            return
         dx,dy=GOAL-HOME
         offset=abs((self.pos-HOME)@np.array([-dy,dx]))/norm(GOAL-HOME)
         self.lateral=max(self.lateral,offset)
@@ -566,7 +628,8 @@ def main():
     parser.add_argument('--slow',action='store_true',help='仅仿真，使用实机 0.12 m/s 限速')
     parser.add_argument('--trace',type=Path,help='仅仿真，成功后保存逐帧 CSV，不覆盖已有文件')
     parser.add_argument('--drive',action='store_true',help='经自瞄 /target_pos 转发给实车')
-    parser.add_argument('--goal',nargs=2,type=float,metavar=('X','Y'),default=[5.,0.],help='启动时车前、左方向的相对目标（米）')
+    parser.add_argument('--goal',nargs=2,type=float,metavar=('X','Y'),default=[0.,2.],help='启动时车前、左方向的相对目标（米），默认向左 2 米')
+    parser.add_argument('--scene',choices=left_scene.SCENES,help='仅左移 2 米动态仿真，默认 cross')
     parser.add_argument('--height',type=float,help='可选覆盖雷达高度，实机默认 0.34 米')
     parser.add_argument('--observe',action='store_true',help='只观察，不转发速度')
     parser.add_argument('--sight',type=float,default=3.3,help='模拟扫描范围（米）')
@@ -577,7 +640,11 @@ def main():
     if sum((args.drive,args.sim,args.observe))>1: parser.error('实车、仿真、观察互斥')
     if args.drive and (not sys.stdin.isatty() or os.getenv('FIELD_FIXTURE')=='1'):
         parser.error('实车需要交互终端，禁止回放输出')
-    if args.sim and not args.clear and args.goal!=[5.,0.]: parser.error('动态仿真场景固定为 5 0，自定义目标仿真请加 --clear')
+    if args.scene and (not args.sim or args.clear or args.goal!=[0.,2.]):
+        parser.error('--scene 仅用于左移 2 米的动态仿真')
+    if args.sim and not args.clear:
+        if args.goal==[0.,2.]: args.scene=args.scene or 'cross'
+        elif args.goal!=[5.,0.]: parser.error('动态仿真支持左移 0 2 或旧场景 5 0，自定义空场请加 --clear')
     x,y=args.goal
     if not (.8<=2.55+x<W/10-.8 and .8<=4.05+y<H/10-.8 and np.hypot(x,y)>=.1):
         parser.error('目标超出局部地图安全范围或过近')

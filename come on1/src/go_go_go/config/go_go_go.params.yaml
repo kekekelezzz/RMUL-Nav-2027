@@ -1,0 +1,7 @@
+go_go_go_node:
+  ros__parameters:
+    odom_to_map_x: 3.5
+    odom_to_map_y: 7.5
+    odom_to_map_yaw: 0.0
+    max_lin_speed: 0.7
+    max_lin_accel: 0.8

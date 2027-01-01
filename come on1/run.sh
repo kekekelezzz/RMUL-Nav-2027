@@ -18,7 +18,7 @@ case "$1" in
             -DROS_EDITION=ROS2 -DHUMBLE_ROS=humble -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF ;;
     stop) exec python3 -u left2.py stop ;;
     start|test|observe|drive) ;;
-    *) echo "用法：bash run.sh build | test | start | observe | drive | stop"; exit 2 ;;
+    *) echo "用法：bash run.sh build | test | start | stop 或 bash run.sh {observe|drive} [左/右/前 距离(米)]"; exit 2 ;;
 esac
 source "$out/install/local_setup.bash"
 for pkg in livox_ros_driver2 small_point_lio path_planning go_go_go nav_bringup; do
@@ -36,5 +36,5 @@ case "$1" in
     observe|drive)
         exec 9>"$out/session.lock"
         flock -n 9 || { echo "已有测试在运行，请先停止"; exit 1; }
-        exec python3 -u left2.py "$1" ;;
+        exec python3 -u left2.py "$@" ;;
 esac

@@ -1,4 +1,6 @@
 """只在隔离域模拟里程计、点云和底盘，运行编译出的规划器和 MPC。"""
+import contextlib
+import io
 import math
 import os
 from pathlib import Path
@@ -17,7 +19,7 @@ from std_msgs.msg import Header, Bool, Int16, Int16MultiArray
 from tf2_ros import StaticTransformBroadcaster
 from trajectory_msgs.msg import MultiDOFJointTrajectory
 import aim_relay
-from left2 import LeftTest, left_goal, ZERO
+from left2 import LeftTest, parse_command, relative_goal, ZERO
 
 
 class MemoryRelay:
@@ -129,6 +131,17 @@ def check(nav, relay, children, moving):
                 return
         raise AssertionError((len(paths), nav.valid, nav.done, relay.frames[-4:], p))
 
+    if nav.direction in ('right', 'forward'):
+        axis = 1 if nav.direction == 'right' else 0
+        expected = (0., -nav.distance) if axis == 1 else (nav.distance, 0.)
+        until(lambda: nav.valid and paths and relay.frames and relay.frames[-1][axis] > 0, 140)
+        assert nav.target == expected
+        until(lambda: nav.done, 150, True)
+        error = math.dist((p.x, p.y), expected)
+        assert error <= .15 and relay.frames[-1] == ZERO, (p, expected)
+        print('PASS %s %.2f m 到达，终点误差 %.3f m' % (nav.direction, nav.distance, error))
+        return
+
     until(lambda: nav.valid and paths and relay.frames[-1][1] < 0, 140)
     assert match.get_subscription_count() == 0 and not nav.count_publishers('/target_pos')
     assert nav.target == (0., 2.)
@@ -192,7 +205,22 @@ def main(prefix):
     assert os.environ.get('ROS_DOMAIN_ID') == '85' and os.environ.get('FIELD_FIXTURE') == '1'
     pose = Pose()
     pose.orientation.z = pose.orientation.w = math.sqrt(.5)
-    assert math.dist(left_goal(pose), (-2.,0.)) < 1e-6
+    pose.position.x, pose.position.y = 1., 3.
+    for args, expected in [([], (-1., 3.)), (['左', '1.5'], (-.5, 3.)),
+                           (['right', '1.25'], (2.25, 3.)), (['前', '3'], (1., 6.))]:
+        for mode in ('observe', 'drive'):
+            cmd, goal = parse_command([mode, *args])
+            assert cmd == mode and math.dist(relative_goal(pose, *goal), expected) < 1e-6
+    for args in (['右'], ['back', '2'], ['前', '0.15'], ['左', '-1'],
+                 ['left', 'nan'], ['right', 'inf'], ['forward', '2', '3']):
+        with contextlib.redirect_stderr(io.StringIO()):
+            try:
+                parse_command(['drive', *args])
+            except SystemExit as exc:
+                assert exc.code == 2
+            else:
+                raise AssertionError(args)
+    print('PASS 自定义相对目标，含非零起点、90 度航向和无效指令拒绝')
     watchdog()
     rclpy.init(args=[])
     relay_test()
@@ -212,6 +240,11 @@ def main(prefix):
         relay = MemoryRelay()
         nav = LeftTest(relay)
         check(nav, relay, children, True)
+        for args in (['右', '1.5'], ['forward', '2.5']):
+            nav.destroy_node()
+            relay = MemoryRelay()
+            nav = LeftTest(relay, parse_command(['observe', *args])[1])
+            check(nav, relay, children, False)
     finally:
         for proc in children:
             proc.terminate()
